@@ -19,9 +19,9 @@
 # because argv is readable by any process via ps.
 set -euo pipefail
 
-TEAM_ID="$(codesign -dv /Applications/Codenotch.app 2>&1 | sed -nE 's/^TeamIdentifier=([A-Z0-9]{10})$/\1/p')"
+TEAM_ID="$(codesign -dv /Applications/Ringside.app 2>&1 | sed -nE 's/^TeamIdentifier=([A-Z0-9]{10})$/\1/p')"
 if [ -z "$TEAM_ID" ] || [ "$TEAM_ID" = "not" ]; then
-  echo "Codenotch is not signed with a Team ID — rebuild with 'make install' first." >&2
+  echo "Ringside is not signed with a Team ID — rebuild with 'make install' first." >&2
   exit 1
 fi
 
@@ -66,7 +66,7 @@ unset PASSWORD
 echo
 if [ "$failed" -eq 0 ]; then
   echo "Done. Partition list is now: $PARTITIONS"
-  echo "Codenotch should stop asking for the password."
+  echo "Ringside should stop asking for the password."
 else
   echo "Some items could not be updated — check the password and re-run." >&2
   exit 1

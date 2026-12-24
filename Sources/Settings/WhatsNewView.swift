@@ -35,7 +35,7 @@ struct WhatsNewView: View {
                     .frame(width: 60, height: 60)
                     .padding(.bottom, 8)
             }
-            Text(L10n.t("What's new in Codenotch"))
+            Text(L10n.t("What's new in Ringside"))
                 .font(.system(size: 19, weight: .semibold))
                 .multilineTextAlignment(.center)
             Text(L10n.t("Version \(note.version)"))

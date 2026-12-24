@@ -66,7 +66,7 @@ enum ChannelNotifications {
             switch settings.authorizationStatus {
             case .notDetermined:
                 center.requestAuthorization(options: [.alert, .sound]) { ok, _ in
-                    if ok { post(title: L10n.t("Codenotch test"), body: L10n.t("This is what one looks like.")) }
+                    if ok { post(title: L10n.t("Ringside test"), body: L10n.t("This is what one looks like.")) }
                 }
             case .denied:
                 DispatchQueue.main.async {
@@ -76,7 +76,7 @@ enum ChannelNotifications {
                     }
                 }
             default:
-                post(title: L10n.t("Codenotch test"), body: L10n.t("This is what one looks like."))
+                post(title: L10n.t("Ringside test"), body: L10n.t("This is what one looks like."))
             }
         }
     }

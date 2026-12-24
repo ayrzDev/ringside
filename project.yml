@@ -47,6 +47,9 @@ targets:
   Codenotch:
     type: application
     platform: macOS
+    # The product is Ringside. The target, module and bundle id keep the old
+    # name, so settings, permissions and `@testable import` carry over.
+    productName: Ringside
     sources:
       - path: Sources
         excludes:
@@ -68,8 +71,8 @@ targets:
         # notch is ambient, but the *app* still has to be findable: without a
         # Dock tile there is nothing to click to open it, nothing in Cmd-Tab,
         # and no obvious way to reach settings or quit.
-        CFBundleName: Codenotch
-        CFBundleDisplayName: Codenotch
+        CFBundleName: Ringside
+        CFBundleDisplayName: Ringside
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations:
           - en
@@ -98,28 +101,22 @@ targets:
           NSExceptionDomains:
             "100.64.0.0/10":
               NSExceptionAllowsInsecureHTTPLoads: true
-        NSLocalNetworkUsageDescription: "Codenotch answers your phone on this network so it can show your usage."
-        NSAppleEventsUsageDescription: "Codenotch asks Things 3 for today's tasks, to show them on its Tasks ring."
-        NSRemindersFullAccessUsageDescription: "Codenotch shows today's reminders on its Tasks ring and lets you complete or add them."
-        NSRemindersUsageDescription: "Codenotch shows today's reminders on its Tasks ring and lets you complete or add them."
+        NSLocalNetworkUsageDescription: "Ringside answers your phone on this network so it can show your usage."
+        NSAppleEventsUsageDescription: "Ringside asks Things 3 for today's tasks, to show them on its Tasks ring."
+        NSRemindersFullAccessUsageDescription: "Ringside shows today's reminders on its Tasks ring and lets you complete or add them."
+        NSRemindersUsageDescription: "Ringside shows today's reminders on its Tasks ring and lets you complete or add them."
         # --- Sparkle -------------------------------------------------------
-        # Beside the download itself, on hivinz.com. It used to point at a
-        # GitHub Pages URL for a repo that was never created, so every check
-        # got a 404 and Sparkle reported "an error occurred in retrieving
-        # update information" — correctly, since there was nothing there.
-        #
-        # Must stay reachable for as long as any copy is installed: the feed is
-        # the only route by which a shipped build can ever be replaced.
-        SUFeedURL: https://hivinz.com/appcast.xml
+        # No SUFeedURL, so this fork never updates itself: the feed belonged to
+        # the original author, and installing from it would overwrite the fork.
+        # `Updater` stays idle without one; setting it again brings updates back.
         # The public half of the EdDSA key in the login keychain. Sparkle
         # refuses any update not signed by its private half, so a hijacked feed
         # or a swapped download cannot install code. Losing the private key
         # means no existing install can ever be updated again — back it up.
         SUPublicEDKey: rmUfT5r49nR+3HdkbR5/YYLghfnAi6L49eOk3sIegSk=
-        # Set explicitly so Sparkle never asks on first launch. Left unset, it
-        # shows a "check for updates automatically?" prompt, which is exactly
-        # the permission this is meant to avoid.
-        SUEnableAutomaticChecks: true
+        # Off while there is no feed. Set explicitly either way, so Sparkle never
+        # asks on first launch. Set it back to true along with SUFeedURL.
+        SUEnableAutomaticChecks: false
         # Never downloads unasked: a new version is offered in the notch and
         # installed when Update is chosen — see `Updater`.
         SUAutomaticallyUpdate: false
@@ -132,6 +129,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vinz.codenotch
+        PRODUCT_NAME: Ringside
+        PRODUCT_MODULE_NAME: Codenotch
         GENERATE_INFOPLIST_FILE: "NO"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_EMIT_LOC_STRINGS: "YES"

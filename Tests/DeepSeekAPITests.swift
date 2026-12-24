@@ -92,7 +92,7 @@ final class DeepSeekProviderTests: XCTestCase {
 
     func testTheSignInRouteFollowsTheSource() {
         guard case .modal = provider(source: .web, key: nil).signInRoute else {
-            return XCTFail("the sign-in should open the Codenotch window")
+            return XCTFail("the sign-in should open the Ringside window")
         }
         guard case .guidance = provider(source: .apiKey, key: nil).signInRoute else {
             return XCTFail("a key has no window to open")

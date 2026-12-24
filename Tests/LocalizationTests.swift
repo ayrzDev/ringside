@@ -32,8 +32,8 @@ final class LocalizationTests: XCTestCase {
         let path = "~/.claude-is"
         let name = "Claude (is)"
         XCTAssertEqual(
-            L10n.t("Creates \(path) and adds \(name), then opens its sign-in. Choose the other account there; the ring fills in without restarting Codenotch.", locale: turkish),
-            "~/.claude-is oluşturulur, Claude (is) eklenir ve ardından giriş ekranı açılır. Orada diğer hesabı seçin; halka, Codenotch yeniden başlatılmadan dolar."
+            L10n.t("Creates \(path) and adds \(name), then opens its sign-in. Choose the other account there; the ring fills in without restarting Ringside.", locale: turkish),
+            "~/.claude-is oluşturulur, Claude (is) eklenir ve ardından giriş ekranı açılır. Orada diğer hesabı seçin; halka, Ringside yeniden başlatılmadan dolar."
         )
     }
 
@@ -769,8 +769,8 @@ final class LocalizationTests: XCTestCase {
             "Pengaturan…"
         )
         XCTAssertEqual(
-            L10n.t("Quit Codenotch", locale: indonesian),
-            "Keluar dari Codenotch"
+            L10n.t("Quit Ringside", locale: indonesian),
+            "Keluar dari Ringside"
         )
     }
 

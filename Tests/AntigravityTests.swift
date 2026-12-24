@@ -1982,7 +1982,7 @@ final class StatusMenuTests: XCTestCase {
         XCTAssertTrue(heard.contains("29% Used · 71% left"), heard)
         XCTAssertTrue(titles.contains("Refresh all"))
         XCTAssertTrue(titles.contains("Settings…"))
-        XCTAssertTrue(titles.contains("Quit Codenotch"))
+        XCTAssertTrue(titles.contains("Quit Ringside"))
         // The card knows which provider it is drawn for, so an open menu can
         // put a fresh reading on it without being rebuilt.
         XCTAssertEqual(menu.items[0].representedObject as? String, "codex")

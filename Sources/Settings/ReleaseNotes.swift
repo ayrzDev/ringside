@@ -71,7 +71,7 @@ enum ReleaseNotes {
                 changes: [
                     ReleaseNote.Change(
                         title: L10n.t("Cursor, signed in"),
-                        detail: L10n.t("Recent Cursor builds encrypt their sign-in token; Codenotch now opens it, so the ring no longer asks you to sign in while the editor is signed in. The first read may ask once for Keychain access to Cursor Safe Storage.")
+                        detail: L10n.t("Recent Cursor builds encrypt their sign-in token; Ringside now opens it, so the ring no longer asks you to sign in while the editor is signed in. The first read may ask once for Keychain access to Cursor Safe Storage.")
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("Sign-in buttons find their tools"),
@@ -203,7 +203,7 @@ enum ReleaseNotes {
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("Español"),
-                        detail: L10n.t("Codenotch in Spanish, on the Mac and on Windows.")
+                        detail: L10n.t("Ringside in Spanish, on the Mac and on Windows.")
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("Higgsfield"),
@@ -255,7 +255,7 @@ enum ReleaseNotes {
                 changes: [
                     ReleaseNote.Change(
                         title: L10n.t("Qoder"),
-                        detail: L10n.t("A ring for your Qoder credits, international or China mainland. Sign in once inside Codenotch; nothing is copied from your browser.")
+                        detail: L10n.t("A ring for your Qoder credits, international or China mainland. Sign in once inside Ringside; nothing is copied from your browser.")
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("More than one Command Code account"),
@@ -285,7 +285,7 @@ enum ReleaseNotes {
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("Antigravity without the IDE running"),
-                        detail: L10n.t("With the IDE closed, Codenotch starts Antigravity's own language server to read your quota rather than showing nothing.")
+                        detail: L10n.t("With the IDE closed, Ringside starts Antigravity's own language server to read your quota rather than showing nothing.")
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("OpenCode, whichever version"),
@@ -307,7 +307,7 @@ enum ReleaseNotes {
                 changes: [
                     ReleaseNote.Change(
                         title: L10n.t("Cost per project"),
-                        detail: L10n.t("A new Costs section reads the transcripts Claude Code and Codex already keep, and shows what each project spent of each login's allowance — by day, week and month, priced from your plan. Usage from before Codenotch was running is shown as other, never guessed.")
+                        detail: L10n.t("A new Costs section reads the transcripts Claude Code and Codex already keep, and shows what each project spent of each login's allowance — by day, week and month, priced from your plan. Usage from before Ringside was running is shown as other, never guessed.")
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("Figures that keep up"),
@@ -425,7 +425,7 @@ enum ReleaseNotes {
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("Quieter"),
-                        detail: L10n.t("Opening Codenotch no longer announces a limit that was reached long before: a reading kept from last time is no longer mistaken for something that just happened. Clicking the notch to hold it open lasts the session rather than for good, so the full-screen fold is never disabled behind your back.")
+                        detail: L10n.t("Opening Ringside no longer announces a limit that was reached long before: a reading kept from last time is no longer mistaken for something that just happened. Clicking the notch to hold it open lasts the session rather than for good, so the full-screen fold is never disabled behind your back.")
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("The menu bar shows more"),
@@ -507,7 +507,7 @@ enum ReleaseNotes {
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("QianwenAI"),
-                        detail: L10n.t("A ring for QianwenAI's Token Plan, signed into from Codenotch.")
+                        detail: L10n.t("A ring for QianwenAI's Token Plan, signed into from Ringside.")
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("繁體中文, and every language complete"),
@@ -529,15 +529,15 @@ enum ReleaseNotes {
                 changes: [
                     ReleaseNote.Change(
                         title: L10n.t("No more crash in Simplified Chinese"),
-                        detail: L10n.t("With the app in 简体中文, a provider past 80% crashed Codenotch a few seconds after launch. Every translation is now checked for this.")
+                        detail: L10n.t("With the app in 简体中文, a provider past 80% crashed Ringside a few seconds after launch. Every translation is now checked for this.")
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("Deny means no"),
-                        detail: L10n.t("Answering Deny when macOS asks about a saved login now stops Codenotch reading that account from any source, until you choose Allow access… again.")
+                        detail: L10n.t("Answering Deny when macOS asks about a saved login now stops Ringside reading that account from any source, until you choose Allow access… again.")
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("Fewer file access prompts"),
-                        detail: L10n.t("Renewing Claude's login no longer starts your MCP servers and hooks, and Kimi sessions are matched without looking inside your folders, so macOS no longer asks about Documents, Desktop or network volumes on Codenotch's behalf.")
+                        detail: L10n.t("Renewing Claude's login no longer starts your MCP servers and hooks, and Kimi sessions are matched without looking inside your folders, so macOS no longer asks about Documents, Desktop or network volumes on Ringside's behalf.")
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("Smaller fixes"),
@@ -551,7 +551,7 @@ enum ReleaseNotes {
                 changes: [
                     ReleaseNote.Change(
                         title: L10n.t("Lighter on the battery"),
-                        detail: L10n.t("Codenotch idles at a fraction of the CPU it used, and moving the pointer costs less than half as much. The working spinner is drawn by the system instead of redrawing the notch every frame, and full-screen apps are checked every two seconds rather than on every movement.")
+                        detail: L10n.t("Ringside idles at a fraction of the CPU it used, and moving the pointer costs less than half as much. The working spinner is drawn by the system instead of redrawing the notch every frame, and full-screen apps are checked every two seconds rather than on every movement.")
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("Windows Settings opens again"),
@@ -611,7 +611,7 @@ enum ReleaseNotes {
                 changes: [
                     ReleaseNote.Change(
                         title: L10n.t("Kiro and MiniMax"),
-                        detail: L10n.t("Kiro reads the kiro-cli sign-in already on this Mac. MiniMax signs in from Codenotch, with a choice of international or China region.")
+                        detail: L10n.t("Kiro reads the kiro-cli sign-in already on this Mac. MiniMax signs in from Ringside, with a choice of international or China region.")
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("Deutsch"),
@@ -664,7 +664,7 @@ enum ReleaseNotes {
                         detail: L10n.t("A quit action in the Settings sidebar, for when the menu bar icon is switched off.")
                     ),
                     ReleaseNote.Change(
-                        title: L10n.t("A web page cannot reach Codenotch's local servers"),
+                        title: L10n.t("A web page cannot reach Ringside's local servers"),
                         detail: L10n.t("The Ollama relay and the Windows event server now refuse browser requests from other sites, and raw responses are kept out of the system log. Reading DeepSeek also checks the page's address exactly, where a lookalike domain could have passed before.")
                     ),
                     ReleaseNote.Change(
@@ -811,7 +811,7 @@ enum ReleaseNotes {
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("A ready-made download, no Xcode needed"),
-                        detail: L10n.t("Every build now produces an app bundle you can run, so trying Codenotch no longer starts with a developer setup.")
+                        detail: L10n.t("Every build now produces an app bundle you can run, so trying Ringside no longer starts with a developer setup.")
                     ),
                 ]
             ),
@@ -941,7 +941,7 @@ enum ReleaseNotes {
                 changes: [
                     ReleaseNote.Change(
                         title: L10n.t("Codex is read live instead of from a log"),
-                        detail: L10n.t("The figure came from a file Codex writes during a turn, so it was as old as the last time you used it — three days stale in one case. Codenotch now asks Codex itself, and matches its own panel.")
+                        detail: L10n.t("The figure came from a file Codex writes during a turn, so it was as old as the last time you used it — three days stale in one case. Ringside now asks Codex itself, and matches its own panel.")
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("The Codex ring notices the desktop app"),
@@ -989,7 +989,7 @@ enum ReleaseNotes {
                 changes: [
                     ReleaseNote.Change(
                         title: L10n.t("Antigravity shows its actual quota"),
-                        detail: L10n.t("Google will not answer Codenotch directly, so it asks Antigravity's own language server instead — the same place Antigravity's usage panel gets its figure.")
+                        detail: L10n.t("Google will not answer Ringside directly, so it asks Antigravity's own language server instead — the same place Antigravity's usage panel gets its figure.")
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("Usage reads both ways"),
@@ -1023,10 +1023,10 @@ enum ReleaseNotes {
                     ),
                     ReleaseNote.Change(
                         title: L10n.t("Claude, Cursor, Codex and Gemini"),
-                        detail: L10n.t("Each read from the tool already signed in on this Mac. Codenotch never asks for a password.")
+                        detail: L10n.t("Each read from the tool already signed in on this Mac. Ringside never asks for a password.")
                     ),
                     ReleaseNote.Change(
-                        title: L10n.t("Choose where Codenotch appears"),
+                        title: L10n.t("Choose where Ringside appears"),
                         detail: L10n.t("In the Dock, in the menu bar, or nowhere at all.")
                     )
                 ]

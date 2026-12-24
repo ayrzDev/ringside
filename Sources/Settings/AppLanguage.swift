@@ -81,7 +81,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         case .english, .french, .german, .indonesian, .japanese, .korean,
              .brazilianPortuguese, .russian, .simplifiedChinese, .traditionalChinese,
              .ukrainian, .uzbek, .turkish, .spanish:
-            return L10n.t("Codenotch uses this language even if the Mac does not.")
+            return L10n.t("Ringside uses this language even if the Mac does not.")
         }
     }
 }

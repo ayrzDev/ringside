@@ -96,7 +96,7 @@ enum SignInRoute: Equatable {
     var signOutCaveat: String {
         switch self {
         case .modal(let name):
-            return L10n.t("Signs out of \(name) — the session belongs to Codenotch.")
+            return L10n.t("Signs out of \(name) — the session belongs to Ringside.")
         case .openApp(_, let name):
             return L10n.t("You stay signed in to \(name) — end that session in \(name) itself.")
         case .guidance, .command:

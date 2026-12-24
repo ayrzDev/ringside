@@ -96,7 +96,7 @@ private enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .remoteHosts:    return L10n.t("Claude and Codex accounts on servers you reach over SSH.")
         case .appearance:    return L10n.t("How the notch looks and where it sits.")
         case .codedock:      return L10n.t("A pill beside the Dock that talks to your Claude Code sessions.")
-        case .notifications: return L10n.t("What Codenotch tells you, and when.")
+        case .notifications: return L10n.t("What Ringside tells you, and when.")
         case .costs:         return L10n.t("What each project spent of each login's allowance.")
         case .tasks:         return L10n.t("The day's tasks on a ring, and a focus timer.")
         case .general:       return L10n.t("Startup, updates and everything else.")
@@ -462,7 +462,7 @@ private struct SettingsQuitRow: View {
                     Image(systemName: "power")
                         .font(.system(size: 12, weight: .regular))
                         .frame(width: 18)
-                    Text(L10n.t("Quit Codenotch"))
+                    Text(L10n.t("Quit Ringside"))
                         .font(.system(size: 13, weight: .regular))
                 }
                 .padding(.horizontal, 10)
@@ -477,7 +477,7 @@ private struct SettingsQuitRow: View {
         }
         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .buttonStyle(SettingsPressStyle())
-        .help(L10n.t("Quit Codenotch"))
+        .help(L10n.t("Quit Ringside"))
         .onHover { hovering in
             withAnimation(.easeOut(duration: 0.14)) { isHovered = hovering }
         }
@@ -738,7 +738,7 @@ struct SettingsView: View {
                         .resizable()
                         .interpolation(.high)
                         .frame(width: 22, height: 22)
-                    Text("Codenotch")
+                    Text("Ringside")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
                     Spacer(minLength: 0)
@@ -819,7 +819,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     SettingsQuitRow(isMini: false, quit: quit)
                     HStack(spacing: 8) {
-                        Text("Codenotch \(updater.currentVersion)")
+                        Text("Ringside \(updater.currentVersion)")
                             .font(.system(size: 11, weight: .regular))
                             .foregroundStyle(.white.opacity(0.32))
                         Spacer(minLength: 0)
@@ -978,7 +978,7 @@ struct SettingsView: View {
                         } label: {
                             Label(L10n.t("Rescan"), systemImage: "arrow.clockwise")
                         }
-                        .help(L10n.t("Scan your home directory for new profile folders without restarting Codenotch."))
+                        .help(L10n.t("Scan your home directory for new profile folders without restarting Ringside."))
                     }
 
                     Text(addProfileHint)
@@ -1029,7 +1029,7 @@ struct SettingsView: View {
                 }
                 // Beside the switches it explains, not stranded at the end of
                 // the page.
-                Text(L10n.t("Most readings are borrowed from a tool that already holds the account. DeepSeek and MiniMax are the exceptions: clicking Sign in opens a Codenotch window for that account, and signing out here clears only that session and its saved reading."))
+                Text(L10n.t("Most readings are borrowed from a tool that already holds the account. DeepSeek and MiniMax are the exceptions: clicking Sign in opens a Ringside window for that account, and signing out here clears only that session and its saved reading."))
                     .font(.caption)
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1135,7 +1135,7 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(L10n.t("Sessions in VS Code, Cursor or Windsurf are reached through a small extension Codenotch installs there the first time you send to one. Reload the editor's window once after that."))
+                    Text(L10n.t("Sessions in VS Code, Cursor or Windsurf are reached through a small extension Ringside installs there the first time you send to one. Reload the editor's window once after that."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1552,7 +1552,7 @@ struct SettingsView: View {
             // in. Said here, with the way back beside it, rather than left
             // for someone to work out that App icon further down decides it.
             HStack {
-                Text(L10n.t("Codenotch has no menu bar item at the moment, so there is nothing here to change. What is chosen is kept for when the item comes back."))
+                Text(L10n.t("Ringside has no menu bar item at the moment, so there is nothing here to change. What is chosen is kept for when the item comes back."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1652,12 +1652,12 @@ struct SettingsView: View {
                 }
                 .toggleStyle(.switch)
                 .controlSize(.small)
-                .help(L10n.t("Shows \(choice.name)'s five-hour limit in the menu bar. Codenotch reads it either way."))
+                .help(L10n.t("Shows \(choice.name)'s five-hour limit in the menu bar. Ringside reads it either way."))
             }
 
             Text(menuBarChoices.isEmpty
-                 ? L10n.t("Nothing Codenotch reads has a five-hour limit to show yet. Claude and Codex do — switch one on in Accounts.")
-                 : L10n.t("Leaving a provider out keeps it off the menu bar only — Codenotch still reads it. With none chosen, the icon comes back."))
+                 ? L10n.t("Nothing Ringside reads has a five-hour limit to show yet. Claude and Codex do — switch one on in Accounts.")
+                 : L10n.t("Leaving a provider out keeps it off the menu bar only — Ringside still reads it. With none chosen, the icon comes back."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1696,7 +1696,7 @@ struct SettingsView: View {
                 if let sendTestNotification {
                     Button(L10n.t("Send a test")) { sendTestNotification() }
                     Text(preferences.notificationChannel == .mac
-                         ? L10n.t("Opens System Settings when banners are off for Codenotch.")
+                         ? L10n.t("Opens System Settings when banners are off for Ringside.")
                          : L10n.t("The notch opens for a moment, with the session sound."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -1733,7 +1733,7 @@ struct SettingsView: View {
                 SoundRow(label: L10n.t("Waiting on you"), name: $preferences.sessionBlockedSoundName,
                          pickerEnabled: preferences.sessionEndSound)
 
-                Text(L10n.t("Codenotch already knows the moment an agent stops working or stops to ask you something. Clicking the notch while it is open brings that session's app to the front — the app, not the tab: only some terminals let anything outside them choose a tab, so the tooltip names the session instead."))
+                Text(L10n.t("Ringside already knows the moment an agent stops working or stops to ask you something. Clicking the notch while it is open brings that session's app to the front — the app, not the tab: only some terminals let anything outside them choose a tab, so the tooltip names the session instead."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1822,7 +1822,7 @@ struct SettingsView: View {
             // No title on the group: the pane's own header above already
             // says "General", and repeating it here would say it twice.
             Section {
-                Toggle(L10n.t("Open Codenotch at login"), isOn: $preferences.launchAtLogin)
+                Toggle(L10n.t("Open Ringside at login"), isOn: $preferences.launchAtLogin)
                 if let problem = preferences.launchAtLoginProblem {
                     Text(problem)
                         .font(.caption)
@@ -1830,43 +1830,46 @@ struct SettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Toggle(L10n.t("Check for updates automatically"), isOn: Binding(
-                    get: { updater.automatic },
-                    set: { updater.automatic = $0 }
-                ))
+                // Nothing to check without a feed — see `Updater.hasFeed`.
+                if updater.hasFeed {
+                    Toggle(L10n.t("Check for updates automatically"), isOn: Binding(
+                        get: { updater.automatic },
+                        set: { updater.automatic = $0 }
+                    ))
 
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    // Disclosed rather than merely silent. An app that updates
-                    // itself unprompted *and* reads other apps' credentials is
-                    // exactly the shape security tooling flags; saying so, with
-                    // a way to switch it off, is the difference between a
-                    // background updater and something that looks like it is
-                    // hiding.
-                    Text(L10n.t("Version \(updater.currentVersion). New versions are offered in the notch, and install when you choose Update."))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    // The card a new version brings up in the notch, played
-                    // through for a version that is not there.
-                    Button(L10n.t("Preview")) { updater.preview() }
-                        .controlSize(.small)
-                        .help(L10n.t("Show the update card in the notch, with nothing downloaded"))
-                    Button(L10n.t("Check now")) { updater.checkNow() }
-                        .controlSize(.small)
-                }
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        // Disclosed rather than merely silent. An app that updates
+                        // itself unprompted *and* reads other apps' credentials is
+                        // exactly the shape security tooling flags; saying so, with
+                        // a way to switch it off, is the difference between a
+                        // background updater and something that looks like it is
+                        // hiding.
+                        Text(L10n.t("Version \(updater.currentVersion). New versions are offered in the notch, and install when you choose Update."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        // The card a new version brings up in the notch, played
+                        // through for a version that is not there.
+                        Button(L10n.t("Preview")) { updater.preview() }
+                            .controlSize(.small)
+                            .help(L10n.t("Show the update card in the notch, with nothing downloaded"))
+                        Button(L10n.t("Check now")) { updater.checkNow() }
+                            .controlSize(.small)
+                    }
 
-                // Says what happened, where the user is already looking.
-                // Sparkle's own answer to a failed check is a modal reading
-                // "an error occurred in retrieving update information", which
-                // names no cause and offers nothing to do about it.
-                if let message = updater.outcome.message {
-                    Text(message)
-                        .font(.caption)
-                        .foregroundStyle(
-                            updater.outcome == .unreachable ? .orange : .secondary
-                        )
-                        .fixedSize(horizontal: false, vertical: true)
+                    // Says what happened, where the user is already looking.
+                    // Sparkle's own answer to a failed check is a modal reading
+                    // "an error occurred in retrieving update information", which
+                    // names no cause and offers nothing to do about it.
+                    if let message = updater.outcome.message {
+                        Text(message)
+                            .font(.caption)
+                            .foregroundStyle(
+                                updater.outcome == .unreachable ? .orange : .secondary
+                            )
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
 
@@ -1877,7 +1880,7 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(L10n.t("It spends a request every time. A provider that rate-limits answers one request too many by refusing the next few minutes of them, and the figure then ages further than it would have. Worth turning on to check Codenotch against a provider's own dashboard, and worth turning off again after."))
+                Text(L10n.t("It spends a request every time. A provider that rate-limits answers one request too many by refusing the next few minutes of them, and the figure then ages further than it would have. Worth turning on to check Ringside against a provider's own dashboard, and worth turning off again after."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1923,9 +1926,9 @@ struct SettingsView: View {
         let name = newProfileFamily.displayName(forSlug: slug)
         // Its extra profiles have no sign-in Codenotch can open.
         if newProfileFamily == .antigravity {
-            return L10n.t("Creates \(path) and adds \(name). Sign in to Antigravity with that folder and the ring fills in without restarting Codenotch.")
+            return L10n.t("Creates \(path) and adds \(name). Sign in to Antigravity with that folder and the ring fills in without restarting Ringside.")
         }
-        return L10n.t("Creates \(path) and adds \(name), then opens its sign-in. Choose the other account there; the ring fills in without restarting Codenotch.")
+        return L10n.t("Creates \(path) and adds \(name), then opens its sign-in. Choose the other account there; the ring fills in without restarting Ringside.")
     }
 
     private func addConfiguredProfile() {
@@ -1977,7 +1980,7 @@ struct SettingsView: View {
             if let display = displays.first(where: { $0.id == id }) {
                 return L10n.t("Pinned to \(display.name).")
             }
-            return L10n.t("That display is disconnected. Codenotch follows the active window until it returns.")
+            return L10n.t("That display is disconnected. Ringside follows the active window until it returns.")
         }
     }
 
@@ -2066,7 +2069,7 @@ struct SettingsView: View {
     /// this, sees four blank rings and concludes it is broken — and the
     /// distinction that catches them out is Claude *Code*, not the Claude app.
     static var setupCopy: String {
-        L10n.t("Codenotch reads usage from tools already signed in on this Mac — it never asks for your password. Install and sign in to any of Claude Code (the terminal tool, not the Claude app), Cursor (the editor or cursor-agent), Codex, Antigravity, GLM, Grok, OpenCode, Command Code, GitHub Copilot, Kimi Code, Kiro, Amp, Apify, the Kilo CLI, Muse, Higgsfield, Krea, Mistral or a Gemini API key (via Gemini CLI, OpenCode, Hermes or Antigravity CLI), and its ring appears in the notch.")
+        L10n.t("Ringside reads usage from tools already signed in on this Mac — it never asks for your password. Install and sign in to any of Claude Code (the terminal tool, not the Claude app), Cursor (the editor or cursor-agent), Codex, Antigravity, GLM, Grok, OpenCode, Command Code, GitHub Copilot, Kimi Code, Kiro, Amp, Apify, the Kilo CLI, Muse, Higgsfield, Krea, Mistral or a Gemini API key (via Gemini CLI, OpenCode, Hermes or Antigravity CLI), and its ring appears in the notch.")
     }
 
     /// Said before it happens rather than after. A system dialogue asking to
@@ -2075,7 +2078,7 @@ struct SettingsView: View {
     /// it return on every read, which is what "it asks every time" turns out to
     /// be.
     static var keychainCopy: String {
-        L10n.t("macOS may ask before Codenotch reads Claude Code's, Antigravity's, cursor-agent's or Muse's saved login. Background refreshes never show that question; it appears only when you click Allow access…, and Deny stops Codenotch reading that login until you ask again.")
+        L10n.t("macOS may ask before Ringside reads Claude Code's, Antigravity's, cursor-agent's or Muse's saved login. Background refreshes never show that question; it appears only when you click Allow access…, and Deny stops Ringside reading that login until you ask again.")
     }
 
     /// A provider has just been switched on: put it after the ones already
@@ -2482,7 +2485,7 @@ private struct AccountRow: View {
                         // Not "it will stop asking": for Claude it will not.
                         // Claude Code recreates its login when the token
                         // rotates, and a recreated item forgets the grant.
-                        .help(L10n.t("Asks macOS for \(provider.name)'s saved login again. Deny stops Codenotch reading it until you ask again."))
+                        .help(L10n.t("Asks macOS for \(provider.name)'s saved login again. Deny stops Ringside reading it until you ask again."))
                 }
 
                 if isConnected, let destination {
@@ -2506,7 +2509,7 @@ private struct AccountRow: View {
                             .foregroundStyle(.secondary)
                     }
                     .buttonStyle(SettingsIconButtonStyle())
-                    .help(L10n.t("Remove \(displayName) from Codenotch. Existing credentials on disk are never deleted."))
+                    .help(L10n.t("Remove \(displayName) from Ringside. Existing credentials on disk are never deleted."))
                 }
 
                 Toggle(provider.name, isOn: binding)
@@ -2726,7 +2729,7 @@ private struct AccountRow: View {
                     .labelsHidden()
                     .pickerStyle(.menu)
                     .frame(width: 160)
-                    Text(L10n.t("Sign in to Qoder in Codenotch. Each region has a separate account and session. Website verification may be required."))
+                    Text(L10n.t("Sign in to Qoder in Ringside. Each region has a separate account and session. Website verification may be required."))
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -3105,7 +3108,7 @@ private struct AccountRow: View {
             minimaxKeyEntry
             minimaxCookieEntry
 
-            Text(L10n.t("Sign in to MiniMax in Codenotch, or paste a Coding Plan key. A Cookie header is optional. Codenotch never reads a browser's cookies."))
+            Text(L10n.t("Sign in to MiniMax in Ringside, or paste a Coding Plan key. A Cookie header is optional. Ringside never reads a browser's cookies."))
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -3195,7 +3198,7 @@ private struct AccountRow: View {
             // Not a sign-in problem, so do not send them off to sign in. The
             // credential is right there and macOS is the one saying no — the
             // remedy is the button on this same row.
-            Text(L10n.t("Codenotch is not reading \(provider.name)'s saved login. Choose Allow access… above and answer Allow."))
+            Text(L10n.t("Ringside is not reading \(provider.name)'s saved login. Choose Allow access… above and answer Allow."))
                 .foregroundStyle(.orange)
                 .fixedSize(horizontal: false, vertical: true)
         } else {

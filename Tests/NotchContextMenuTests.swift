@@ -15,7 +15,7 @@ final class NotchContextMenuTests: XCTestCase {
             L10n.t("Keep open"),
             L10n.t("Refresh now"),
             L10n.t("Settings…"),
-            L10n.t("Quit Codenotch")
+            L10n.t("Quit Ringside")
         ])
 
         let refreshItem = menu.items.first { $0.title == L10n.t("Refresh now") }
@@ -24,7 +24,7 @@ final class NotchContextMenuTests: XCTestCase {
         let settingsItem = menu.items.first { $0.title == L10n.t("Settings…") }
         XCTAssertEqual(settingsItem?.keyEquivalent, ",")
 
-        let quitItem = menu.items.first { $0.title == L10n.t("Quit Codenotch") }
+        let quitItem = menu.items.first { $0.title == L10n.t("Quit Ringside") }
         XCTAssertEqual(quitItem?.keyEquivalent, "q")
 
         for item in menu.items {

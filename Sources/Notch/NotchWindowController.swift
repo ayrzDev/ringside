@@ -2275,7 +2275,7 @@ final class NotchWindowController {
             menu.addItem(focus)
         }
         menu.addItem(
-            withTitle: L10n.t("Quit Codenotch"),
+            withTitle: L10n.t("Quit Ringside"),
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         ).isEnabled = true

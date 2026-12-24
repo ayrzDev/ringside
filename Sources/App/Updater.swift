@@ -33,12 +33,12 @@ final class Updater: NSObject, ObservableObject, SPUUpdaterDelegate {
             switch self {
             case .idle:          return nil
             case .checking:      return L10n.t("Checking…")
-            case .upToDate:      return L10n.t("Codenotch is up to date.")
+            case .upToDate:      return L10n.t("Ringside is up to date.")
             case .found(let v):  return L10n.t("Version \(v) is available — the notch has it.")
             case .unreachable:
                 // The one people actually hit, and the one Sparkle's wording
                 // hides: nothing is wrong with the app or the machine.
-                return L10n.t("Couldn't reach the update server. Codenotch will try again on its own — nothing is wrong with this copy.")
+                return L10n.t("Couldn't reach the update server. Ringside will try again on its own — nothing is wrong with this copy.")
             case .failed(let why): return why
             }
         }
@@ -59,6 +59,22 @@ final class Updater: NSObject, ObservableObject, SPUUpdaterDelegate {
     /// The one waiting, offered again: the card back in the notch.
     func reoffer() {
         if pendingIsPreview { preview() } else { checkNow() }
+    }
+
+    /// Whether `bundle` names an appcast to update from. This fork ships none.
+    ///
+    /// The plist's `SUEnableAutomaticChecks: false` is not enough on its own:
+    /// the defaults domain is shared with an original install, and what Sparkle
+    /// stored there overrides the plist. So without a feed it is never started.
+    static func hasFeed(in bundle: Bundle) -> Bool {
+        bundle.object(forInfoDictionaryKey: "SUFeedURL") != nil
+    }
+
+    let hasFeed: Bool
+
+    init(bundle: Bundle = .main) {
+        hasFeed = Self.hasFeed(in: bundle)
+        super.init()
     }
 
     private lazy var driver = NotchUpdateDriver(updater: self)
@@ -84,7 +100,7 @@ final class Updater: NSObject, ObservableObject, SPUUpdaterDelegate {
     /// updater is lazy so that `self` exists before it is handed over as the
     /// delegate.
     func start() {
-        guard !started else { return }
+        guard hasFeed, !started else { return }
         started = true
         sparkle.automaticallyDownloadsUpdates = false
         do {
@@ -218,6 +234,7 @@ final class Updater: NSObject, ObservableObject, SPUUpdaterDelegate {
     /// This one *does* show UI — it was asked for, so silence would read as a
     /// broken button.
     func checkNow() {
+        guard hasFeed else { return }
         start()
         outcome = .checking
         sparkle.checkForUpdates()

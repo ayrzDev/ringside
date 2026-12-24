@@ -106,7 +106,7 @@ final class StatusItemClickActionTests: XCTestCase {
             let menu = NSMenu()
             controller.rebuild(menu: menu, now: Date())
             let titles = menu.items.map(\.title)
-            for expected in ["Refresh all", "Activity…", "Settings…", "Quit Codenotch"] {
+            for expected in ["Refresh all", "Activity…", "Settings…", "Quit Ringside"] {
                 XCTAssertTrue(titles.contains(expected), "\(action): \(titles)")
             }
         }

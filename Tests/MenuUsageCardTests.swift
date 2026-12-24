@@ -79,7 +79,7 @@ final class MenuUsageCardTests: XCTestCase {
             L10n.t("Activity…"),
             L10n.t("Focus…"),
             L10n.t("Settings…"),
-            L10n.t("Quit Codenotch")
+            L10n.t("Quit Ringside")
         ]), [], commands.joined(separator: "\n"))
     }
 
@@ -95,7 +95,7 @@ final class MenuUsageCardTests: XCTestCase {
         let toggle = try XCTUnwrap(titles.firstIndex(of: L10n.t("Show limit information in menu bar")), joined)
         let refresh = try XCTUnwrap(titles.firstIndex(of: L10n.t("Refresh all")), joined)
         let settings = try XCTUnwrap(titles.firstIndex(of: L10n.t("Settings…")), joined)
-        let quit = try XCTUnwrap(titles.firstIndex(of: L10n.t("Quit Codenotch")), joined)
+        let quit = try XCTUnwrap(titles.firstIndex(of: L10n.t("Quit Ringside")), joined)
         XCTAssertTrue(toggle < refresh && refresh < settings && settings < quit, joined)
         XCTAssertTrue(menu.items[toggle - 1].isSeparatorItem, joined)
 

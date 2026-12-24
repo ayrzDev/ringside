@@ -1,3 +1,7 @@
+> **Ringside** is a fork of [Codenotch](https://github.com/vinzdg/codenotch) by
+> Vinz, under the MIT license. It does not update itself; install it with
+> `make install`. The rest of this page is Codenotch's own README.
+
 <div align="center">
 
 ![Codenotch](docs/design/codenotch-banner.png)
@@ -21,34 +25,15 @@ two never disagree.
 
 ## Download
 
-[![Download for macOS](docs/design/download-macos.svg)](../../releases/latest/download/Codenotch.dmg)
-
-That button is the disk image itself, not the page it sits on — the asset is
-named `Codenotch.dmg` in every release, so `releases/latest/download/` always
-resolves to the newest one and the link never needs updating. Signed,
-notarized, and updating itself from then on. Take this one unless you have a
-reason not to; the [release page](../../releases/latest) has the notes.
-
-To try unreleased `main` without an Xcode install, the [preview
-build](../../releases/tag/preview) is rebuilt from every commit, and the
-Package workflow keeps a per-commit disk image on each of its
-[runs](../../actions/workflows/package.yml). Neither is notarized — they are
-ad-hoc signed, because the Developer ID certificate exists on one machine — so
-macOS quarantines the download. Clear the flag once, after dragging the app to
-Applications:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/Codenotch.app
-```
-
-If macOS says the app is *damaged*, that is the quarantine flag rather than a bad download — run the command above.
-
-Universal binary. macOS 15 or later. To build and install a copy from source
-instead, see [Building](#building).
+This fork publishes no download. Build and install a copy from source with
+`make install` — macOS 15 or later, see [Building](#building). The Mac
+downloads on the original project's release page are Codenotch, not Ringside.
 
 ## Windows
 
-[![Download for Windows](docs/design/download-windows.svg)](../../releases/latest/download/Codenotch-Setup.exe)
+The Windows build is the original project's Codenotch, not Ringside.
+
+[![Download for Windows](docs/design/download-windows.svg)](https://github.com/vinzdg/codenotch/releases/latest/download/Codenotch-Setup.exe)
 
 A Windows port — Rust/Tauri 2, same design and providers — lives in [`windows/`](windows/README.md).
 The button is the installer itself, named `Codenotch-Setup.exe` in every release for the same
@@ -347,10 +332,8 @@ the icon comes back. Its menu has the full readings either way.
 
 ## Updates
 
-Codenotch updates itself. [Sparkle](https://sparkle-project.org) checks daily
-and installs in the background without prompting; Settings says so and can
-switch it off. Every update is EdDSA-signed, so nothing installs that wasn't
-built and signed by the maintainer.
+Ringside does not update itself: the original project's update feed would
+overwrite this fork. To update, pull and run `make install` again.
 
 ## Building
 
@@ -373,7 +356,7 @@ tool's token returns on every launch. To make the grant stick during local
 development, sign the built app with a stable self-signed identity:
 
 ```sh
-Scripts/sign-local.sh   # signs /Applications/Codenotch.app (pass a path to override)
+Scripts/sign-local.sh   # signs /Applications/Ringside.app (pass a path to override)
 ```
 
 It creates a reusable `Codenotch Local Signing` certificate in your login
