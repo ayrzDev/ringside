@@ -34,6 +34,7 @@ final class NotchViewModel: ObservableObject {
         }
         if hoveredIndex != nextHoveredIndex { hoveredIndex = nextHoveredIndex }
         snapshots = next
+        refreshGroupProjects()
     }
 
     func updatePerformances(_ measurements: [String: LocalModelPerformance],
@@ -47,6 +48,20 @@ final class NotchViewModel: ObservableObject {
     func updateLedger(_ ledger: LocalTokenLedger, source: String = LMStudioMetrics.providerID) {
         ledgers[source] = ledger
         snapshots = snapshots.map(decorated)
+    }
+
+    /// Whether any card here draws figures from the cost models.
+    var drawsCosts: Bool {
+        snapshots.contains { $0.accountGroup != nil || CostAccountStore.shared.account($0.id) != nil }
+    }
+
+    /// The cost models have read further: grouped cells add their accounts up
+    /// again, and the cards are measured anew.
+    func refreshCosts() {
+        objectWillChange.send()
+        let next = snapshots.map { $0.accountGroup == nil ? $0 : Costs.decorate($0) }
+        if next != snapshots { snapshots = next }
+        refreshGroupProjects()
     }
 
     private func decorated(_ snapshot: ProviderSnapshot) -> ProviderSnapshot {
@@ -1483,8 +1498,8 @@ final class NotchViewModel: ObservableObject {
         #endif
         return snapshots.map { snapshot in
             if snapshot.id == TasksProvider.providerID { return TasksCard.height() }
-            if let group = snapshot.accountGroup {
-                return groupCardReserve(group, sessionCap: sessionCap)
+            if snapshot.accountGroup != nil {
+                return groupCardReserve(snapshot, sessionCap: sessionCap)
             }
             return NotchLayout.cardHeight(windowCount: snapshot.windows.count,
                 groupCount: Set(snapshot.windows.compactMap(\.group)).count,
@@ -1523,38 +1538,95 @@ final class NotchViewModel: ObservableObject {
         return screenSize.height - taken - NotchLayout.screenEdgeClearance
     }
 
-    /// How many accounts a grouped card lists; the rest are counted.
-    func accountCap(for snapshot: ProviderSnapshot) -> Int {
-        guard let group = snapshot.accountGroup else { return 0 }
-        guard screenSize != .zero else {
-            return min(group.total, NotchLayout.defaultAccountCap)
+    /// Where a grouped card's project list comes from, and its chosen tab.
+    var groupMemberSource: (AccountGroup, CostRange) -> [GroupMember] = Costs.groupMembers
+    var groupRangeSource: () -> CostRange = { Costs.groupRange }
+    var storeGroupRange: (CostRange) -> Void = { Costs.groupRange = $0 }
+    /// How long a tab change waits for an account before showing without it.
+    var groupAnswerTimeout: TimeInterval = 5
+
+    /// The merged lists by cell, so that drawing, height and hit area read the
+    /// same figures and none of them adds them up again.
+    @Published private(set) var groupLists: [String: GroupProjects] = [:]
+    private var groupWaitingSince: [String: Date] = [:]
+
+    func groupProjects(for snapshot: ProviderSnapshot) -> GroupProjects? {
+        groupLists[snapshot.id]
+    }
+
+    func selectGroupRange(_ range: CostRange) {
+        storeGroupRange(range)
+        groupWaitingSince = [:]
+        refreshGroupProjects()
+        // The other displays show the same tab.
+        CostModels.changed.send()
+    }
+
+    /// Called when the cost figures or the accounts change.
+    func refreshGroupProjects(at date: Date = Date()) {
+        let range = groupRangeSource()
+        var lists: [String: GroupProjects] = [:]
+        for snapshot in snapshots {
+            guard let group = snapshot.accountGroup else { continue }
+            let since = groupWaitingSince[snapshot.id]
+            let next = GroupUsage.list(
+                after: groupLists[snapshot.id], selected: range,
+                members: groupMemberSource(group, range),
+                overdue: since.map { date.timeIntervalSince($0) >= groupAnswerTimeout } ?? false)
+            lists[snapshot.id] = next.list
+            if !next.waiting {
+                groupWaitingSince[snapshot.id] = nil
+            } else if since == nil {
+                groupWaitingSince[snapshot.id] = date
+                DispatchQueue.main.asyncAfter(deadline: .now() + groupAnswerTimeout + 0.1) { [weak self] in
+                    self?.refreshGroupProjects()
+                }
+            }
         }
-        return NotchLayout.accountsFitting(group, cardBudget: groupCardBudget,
-                                           sessionCount: activity(for: snapshot)?.sessions.count ?? 0,
-                                           sessionCap: sessionCap,
-                                           typographyScale: typographyScale)
+        if lists != groupLists { groupLists = lists }
+    }
+
+    /// What a grouped card lists here: its accounts, and the sections under
+    /// them as far as the screen has room.
+    func groupCardPlan(for snapshot: ProviderSnapshot) -> NotchLayout.GroupCardPlan {
+        guard let group = snapshot.accountGroup else { return .init(accounts: 0) }
+        // "Elsewhere" can follow a full list; the room is measured for `maxRows`.
+        let rows = groupProjects(for: snapshot).map { min($0.rows.count, CostSection.maxRows) }
+        guard screenSize != .zero else {
+            return .init(accounts: min(group.total, NotchLayout.defaultAccountCap),
+                         showsTokens: group.usage != nil, projectRows: rows)
+        }
+        return NotchLayout.groupCardPlan(group, cardBudget: groupCardBudget,
+                                         sessionCount: activity(for: snapshot)?.sessions.count ?? 0,
+                                         sessionCap: sessionCap,
+                                         projectRows: rows,
+                                         typographyScale: typographyScale)
     }
 
     func groupCardHeight(for snapshot: ProviderSnapshot) -> CGFloat {
         guard let group = snapshot.accountGroup else { return 0 }
-        return NotchLayout.groupCardHeight(group, shown: accountCap(for: snapshot),
+        return NotchLayout.groupCardHeight(group, plan: groupCardPlan(for: snapshot),
                                            sessionCount: activity(for: snapshot)?.sessions.count ?? 0,
                                            sessionCap: sessionCap,
                                            typographyScale: typographyScale)
     }
 
-    /// The room the panel keeps for a grouped card, whatever its sessions are
-    /// doing: the whole of it, or all the screen allows.
-    private func groupCardReserve(_ group: AccountGroup, sessionCap: Int) -> CGFloat {
-        let height = { (shown: Int) in
-            NotchLayout.groupCardHeight(group, shown: shown, sessionCount: sessionCap + 1,
+    /// The room the panel keeps for a grouped card, whatever its sessions and
+    /// range tabs are doing: the whole of it, or all the screen allows.
+    private func groupCardReserve(_ snapshot: ProviderSnapshot, sessionCap: Int) -> CGFloat {
+        guard let group = snapshot.accountGroup else { return 0 }
+        let height = { (plan: NotchLayout.GroupCardPlan) in
+            NotchLayout.groupCardHeight(group, plan: plan, sessionCount: sessionCap + 1,
                                         sessionCap: sessionCap,
                                         typographyScale: self.typographyScale)
         }
-        let listed = screenSize == .zero ? min(group.total, NotchLayout.defaultAccountCap) : group.total
+        let whole = NotchLayout.GroupCardPlan(
+            accounts: screenSize == .zero ? min(group.total, NotchLayout.defaultAccountCap) : group.total,
+            showsTokens: group.usage != nil,
+            projectRows: groupProjects(for: snapshot) == nil ? nil : CostSection.maxRows)
         // Never less than one account over a full session list: that much is
         // drawn whatever the screen says.
-        return max(min(height(listed), groupCardBudget), height(1))
+        return max(min(height(whole), groupCardBudget), height(.init(accounts: 1)))
     }
 
     func maxCardHeight(cellCount: Int) -> CGFloat {

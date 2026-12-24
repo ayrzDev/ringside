@@ -18,6 +18,8 @@ struct AccountGroup: Equatable {
     /// The account to use next first, then the rest by the same ranking.
     let accounts: [Account]
     let available: Int
+    /// Token statistics of all of them together. See `GroupUsage`.
+    var usage: CodexTokenUsage?
 
     var total: Int { accounts.count }
 
@@ -101,8 +103,8 @@ enum AccountGrouping {
             var cell = shown[ranked[0].id] ?? ranked[0]
             cell.id = family.cellID
             cell.displayName = family.title
-            // The card of a group lists limits only. Left in place these would
-            // still be budgeted for, shrinking every card's session list.
+            // The group keeps its own figures (`AccountGroup.usage`). Left in
+            // place these, one account's, would still be budgeted for.
             cell.plan = nil
             cell.tokenUsage = nil
             cell.resetCredits = nil
@@ -114,7 +116,8 @@ enum AccountGrouping {
                     AccountGroup.Account(snapshot: account,
                                          name: uses[name, default: 0] > 1 ? account.displayName : name)
                 },
-                available: ranked.filter { isUsable($0, now: now) }.count)
+                available: ranked.filter { isUsable($0, now: now) }.count,
+                usage: GroupUsage.usage(of: ranked, now: now))
             return cell
         }
     }

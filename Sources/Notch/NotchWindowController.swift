@@ -371,6 +371,29 @@ final class NotchWindowController {
             }
             .store(in: &cancellables)
 
+        // Project rows and token statistics arrive from the transcripts, not
+        // with the snapshots, and can come once per account in quick succession.
+        CostModels.anyChange
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self, self.model.drawsCosts else { return }
+                self.model.refreshCosts()
+                self.coalesceRelocate()
+                self.updateInteractiveRects()
+            }
+            .store(in: &cancellables)
+
+        // A grouped card's project list can also change on its own, when the
+        // wait for an account runs out.
+        model.$groupLists
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.coalesceRelocate()
+                self?.updateInteractiveRects()
+            }
+            .store(in: &cancellables)
+
         // A model can gain speed rows without changing the cell count. Read
         // after Published's willSet so sizing sees the new card contents too.
         model.$snapshots

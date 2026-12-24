@@ -261,7 +261,7 @@ final class AccountGroupingTests: XCTestCase {
             let group = try XCTUnwrap(model(accounts: count).snapshots.first?.accountGroup)
             let header = 2 * NotchLayout.cardPadding
                 + max(NotchLayout.glyphSize, NotchLayout.cardTitleLineHeight) + line
-            let all = NotchLayout.groupCardHeight(group, shown: count, sessionCount: 0,
+            let all = NotchLayout.groupCardHeight(group, plan: .init(accounts: count), sessionCount: 0,
                                                   sessionCap: 3)
             XCTAssertEqual(all, header + NotchLayout.headerToBlock + CGFloat(count) * block
                 + CGFloat(count - 1) * (2 * NotchLayout.blockSpacing + NotchLayout.hairline), accuracy: 0.01)
@@ -274,18 +274,18 @@ final class AccountGroupingTests: XCTestCase {
         let group = try XCTUnwrap(cell.accountGroup)
         for edge in NotchEdge.allCases {
             model.edge = edge
-            let shown = model.accountCap(for: cell)
+            let shown = model.groupCardPlan(for: cell).accounts
             XCTAssertGreaterThan(shown, 1, "\(edge)")
             XCTAssertLessThan(shown, 12, "\(edge)")
             let height = model.groupCardHeight(for: cell)
             XCTAssertLessThanOrEqual(height, 900, "\(edge)")
             XCTAssertLessThanOrEqual(height, model.maxCardHeight(cellCount: 1), "\(edge)")
-            XCTAssertEqual(height, NotchLayout.groupCardHeight(group, shown: shown,
+            XCTAssertEqual(height, NotchLayout.groupCardHeight(group, plan: .init(accounts: shown),
                                                                sessionCount: 0, sessionCap: 3))
         }
         model.screenSize = CGSize(width: 3000, height: 3000)
         model.edge = .right
-        XCTAssertEqual(model.accountCap(for: cell), 12)
+        XCTAssertEqual(model.groupCardPlan(for: cell).accounts, 12)
     }
 
     func testASignedOutAccountSaysSoEvenWithItsLastFiguresKept() {
@@ -299,9 +299,9 @@ final class AccountGroupingTests: XCTestCase {
     func testALongSessionListTakesRoomFromTheAccountsNotFromTheCard() throws {
         let model = model(accounts: 12, screen: CGSize(width: 1440, height: 900))
         let cell = try XCTUnwrap(model.snapshots.first)
-        let without = model.accountCap(for: cell)
+        let without = model.groupCardPlan(for: cell).accounts
         model.sessions = ["codex": (0..<6).map { session("s\($0)") }]
-        XCTAssertLessThan(model.accountCap(for: cell), without)
+        XCTAssertLessThan(model.groupCardPlan(for: cell).accounts, without)
         XCTAssertLessThanOrEqual(model.groupCardHeight(for: cell), model.maxCardHeight(cellCount: 1))
     }
 

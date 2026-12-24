@@ -23,6 +23,21 @@ final class CostModel: ObservableObject {
     /// What span `rows` covers, named the way the card's tab does. Set with
     /// `rows`, because `range` can change while a reload is still running.
     private(set) var rowsPeriod: String?
+    /// Every project's work over the period of `groupRange`, unmerged, for a
+    /// grouped card to add up with other accounts'.
+    @Published private(set) var work: PeriodWork?
+    /// The tab of the grouped card this account is on, apart from its own
+    /// `range`: choosing there changes nothing else that reads this model.
+    var groupRange: CostRange? {
+        didSet {
+            guard groupRange != oldValue else { return }
+            gate.supersede()
+            reload()
+        }
+    }
+    private(set) var gate = ReloadGate()
+    /// Where the transcripts really are: two profiles may share one folder.
+    private(set) lazy var folder = account.transcriptsRoot.resolvingSymlinksInPath().path
     /// Tokens per day and the summary the card's chart reads, from the
     /// transcripts; Codex brings its own from the server.
     @Published private(set) var tokenUsage: CodexTokenUsage?
@@ -43,6 +58,7 @@ final class CostModel: ObservableObject {
     @Published var range: CostRange {
         didSet {
             UserDefaults.standard.set(range.rawValue, forKey: Self.rangeKey)
+            if range != oldValue { gate.supersede() }
             reload()
         }
     }
@@ -129,7 +145,9 @@ final class CostModel: ObservableObject {
 
     func reload() {
         guard let store else { return }
+        let generation = gate.issue()
         let range = (quotaBacked || self.range.window == nil) ? self.range : .month
+        let groupRange = self.groupRange
         let pricer = PriceTable.shared.pricer
         let account = self.account
         let monthlyLocal = account.monthlyLocal(rate: pricer.rate)
@@ -139,60 +157,93 @@ final class CostModel: ObservableObject {
         let creditPoint: Double? = (allowance == .credits && account.creditLimit != nil)
             ? account.creditLocal(rate: pricer.rate).map { $0 * account.creditLimit! / 100 } : nil
         Task.detached(priority: .utility) {
-            // The "week" tab reads the account's allowance window (weekly limit or credit cycle).
-            var fresh: [ProjectCost]
-            if range == .weekly { fresh = store.currentPeriod(window: allowance) } else { fresh = store.rows(for: range) }
-            // Money for the same interval, from the tokens of each project.
             let now = Int(Date().timeIntervalSince1970)
-            let from: Int
-            if range == .weekly { from = store.currentPeriodStart(window: allowance) }
-            else if let w = range.window { from = store.currentPeriodStart(window: w) }
-            else if let d = range.start { from = Int(d.timeIntervalSince1970) }
-            else { from = 0 }
-            let costs: [String: Double]
-            switch account.billing {
-            case .api:
-                costs = store.projectCosts(from: from, to: now, pricer: pricer)
-            case .subscription where quotaBacked && creditPoint != nil:
-                // Credit-based seat: 1 % of the cycle's allowance = limit ÷ 100 credits.
-                let pct = store.attributedPct(window: .credits, from: from, to: now)
-                costs = pct.mapValues { creditPoint! * $0 }
-            case .subscription where quotaBacked:
-                // A week of the plan costs price ÷ 4.35; a project that consumed
-                // 4 % of the weekly allowance spent 4 % of that.
-                let weekly = monthlyLocal / CostEstimator.weeksPerMonth
-                let pct = store.attributedWeeklyPct(from: from, to: now)
-                costs = weekly > 0 ? pct.mapValues { weekly * $0 / 100 } : [:]
-            case .subscription:
-                // No rolling limit to anchor on: the plan is spread over the
-                // month's tokens.
-                let month = store.totalWeight(from: CostEstimator.monthStart(), to: now)
-                let (byProject, _) = store.weightsPublic(from: from - 1, to: now)
-                costs = (monthlyLocal > 0 && month > 0) ? byProject.mapValues { monthlyLocal * $0 / month } : [:]
+            // One range's rows with their money, and where its period began.
+            func figures(_ range: CostRange) -> (rows: [ProjectCost], from: Int,
+                                                 costs: [String: Double], perPoint: Double?) {
+                // The "week" tab reads the account's allowance window (weekly limit or credit cycle).
+                var fresh: [ProjectCost]
+                if range == .weekly { fresh = store.currentPeriod(window: allowance) } else { fresh = store.rows(for: range) }
+                // Money for the same interval, from the tokens of each project.
+                let from: Int
+                if range == .weekly { from = store.currentPeriodStart(window: allowance) }
+                else if let w = range.window { from = store.currentPeriodStart(window: w) }
+                else if let d = range.start { from = Int(d.timeIntervalSince1970) }
+                else { from = 0 }
+                let costs: [String: Double]
+                switch account.billing {
+                case .api:
+                    costs = store.projectCosts(from: from, to: now, pricer: pricer)
+                case .subscription where quotaBacked && creditPoint != nil:
+                    // Credit-based seat: 1 % of the cycle's allowance = limit ÷ 100 credits.
+                    let pct = store.attributedPct(window: .credits, from: from, to: now)
+                    costs = pct.mapValues { creditPoint! * $0 }
+                case .subscription where quotaBacked:
+                    // A week of the plan costs price ÷ 4.35; a project that consumed
+                    // 4 % of the weekly allowance spent 4 % of that.
+                    let weekly = monthlyLocal / CostEstimator.weeksPerMonth
+                    let pct = store.attributedWeeklyPct(from: from, to: now)
+                    costs = weekly > 0 ? pct.mapValues { weekly * $0 / 100 } : [:]
+                case .subscription:
+                    // No rolling limit to anchor on: the plan is spread over the
+                    // month's tokens.
+                    let month = store.totalWeight(from: CostEstimator.monthStart(), to: now)
+                    let (byProject, _) = store.weightsPublic(from: from - 1, to: now)
+                    costs = (monthlyLocal > 0 && month > 0) ? byProject.mapValues { monthlyLocal * $0 / month } : [:]
+                }
+                // Inside the allowance window every row's share is already the
+                // share of that window, so its money is that share of the plan:
+                // the same number for every row, whether its share came from a
+                // recorded jump or from the gap spread over the tokens.
+                let perPoint: Double?
+                switch account.billing {
+                case .subscription where quotaBacked && creditPoint != nil && range == .weekly:
+                    perPoint = creditPoint
+                case .subscription where quotaBacked && range == .weekly:
+                    let weekly = monthlyLocal / CostEstimator.weeksPerMonth
+                    perPoint = weekly > 0 ? weekly / 100 : nil
+                default:
+                    perPoint = nil
+                }
+                for i in fresh.indices where !fresh[i].isUnexplained {
+                    fresh[i].cost = perPoint.map { $0 * fresh[i].pct } ?? costs[fresh[i].project]
+                }
+                return (fresh, from, costs, perPoint)
             }
-            // Inside the allowance window every row's share is already the
-            // share of that window, so its money is that share of the plan:
-            // the same number for every row, whether its share came from a
-            // recorded jump or from the gap spread over the tokens.
-            let perPoint: Double?
-            switch account.billing {
-            case .subscription where quotaBacked && creditPoint != nil && range == .weekly:
-                perPoint = creditPoint
-            case .subscription where quotaBacked && range == .weekly:
-                let weekly = monthlyLocal / CostEstimator.weeksPerMonth
-                perPoint = weekly > 0 ? weekly / 100 : nil
-            default:
-                perPoint = nil
+
+            let own = figures(range)
+            var work: PeriodWork?
+            if let tab = groupRange {
+                // Without a weekly limit there is no window to price a week
+                // by: its tokens are the last seven days, its money unknown.
+                let unpriced = tab == .weekly && !quotaBacked
+                let found = unpriced ? nil : tab == range ? own : figures(tab)
+                let from = found?.from ?? now - Int(CostWindow.weekly.duration)
+                let priced = Dictionary((found?.rows ?? []).compactMap { row in row.cost.map { (row.project, $0) } },
+                                        uniquingKeysWith: +)
+                // In the week the rows account for the whole of the reading, so
+                // a project not among them cost nothing. Elsewhere no figure
+                // means no price, as on a single card.
+                let projects = store.weightsPublic(from: from, to: now).byProject.map { project, weight in
+                    ProjectWork(project: project, weight: weight,
+                                cost: priced[project] ?? found.flatMap { found in
+                                    found.perPoint == nil ? found.costs[project]
+                                        : priced.isEmpty ? nil : 0
+                                })
+                }.sorted { $0.project < $1.project }
+                work = PeriodWork(range: tab, from: from - from % 3600, projects: projects)
             }
-            for i in fresh.indices where !fresh[i].isUnexplained {
-                fresh[i].cost = perPoint.map { $0 * fresh[i].pct } ?? costs[fresh[i].project]
-            }
-            let done = fresh.presentable()
+            let done = own.rows.presentable()
             let usage = store.tokenUsage()
+            let readWork = work
             await MainActor.run {
+                guard self.gate.accept(generation) else { return }
                 self.rowsPeriod = period
-                self.rows = done
-                self.state = done.isEmpty ? .waiting : .ready
+                // Only what differs: every assignment redraws and re-measures.
+                if self.work != readWork { self.work = readWork }
+                if self.rows != done { self.rows = done }
+                let state: State = done.isEmpty ? .waiting : .ready
+                if self.state != state { self.state = state }
                 if self.tokenUsage != usage { self.tokenUsage = usage }
             }
         }
@@ -211,12 +262,40 @@ final class CostModel: ObservableObject {
 }
 
 
+/// Orders reloads, which run off the main thread and can finish in any order.
+/// A result is dropped once a later one has been shown, or once the tab it was
+/// read for has been left. Not merely once a later reload has started: while
+/// transcripts are being indexed one starts before the last has finished, and
+/// nothing would ever be shown.
+struct ReloadGate {
+    private(set) var issued = 0
+    private(set) var accepted = 0
+    private var floor = 0
+
+    mutating func issue() -> Int {
+        issued += 1
+        return issued
+    }
+
+    /// Everything issued so far was read for another tab.
+    mutating func supersede() { floor = issued + 1 }
+
+    mutating func accept(_ generation: Int) -> Bool {
+        guard generation > accepted, generation >= floor else { return false }
+        accepted = generation
+        return true
+    }
+}
+
 /// One CostModel per account (Claude and Codex), created lazily and kept while the account exists.
 @MainActor
 enum CostModels {
     private static var byAccount: [String: CostModel] = [:]
-    /// Fires whenever any model's rows or expansion change (panel re-measures).
-    static let anyChange = PassthroughSubject<Void, Never>()
+    /// A model's figures or expansion changed. Send here, listen to `anyChange`.
+    static let changed = PassthroughSubject<Void, Never>()
+    /// One event for a burst of changes: one reload assigns several figures, and
+    /// accounts reload together.
+    static let anyChange = changed.debounce(for: .milliseconds(100), scheduler: RunLoop.main)
     private static var subs: [String: [AnyCancellable]] = [:]
 
     static var all: [CostModel] {
@@ -229,8 +308,10 @@ enum CostModels {
         let m = CostModel(account: a)
         byAccount[accountID] = m
         subs[accountID] = [
-            m.$rows.dropFirst().sink { _ in anyChange.send() },
-            m.$isExpanded.dropFirst().sink { _ in anyChange.send() },
+            m.$rows.dropFirst().sink { _ in changed.send() },
+            m.$isExpanded.dropFirst().sink { _ in changed.send() },
+            m.$work.dropFirst().sink { _ in changed.send() },
+            m.$tokenUsage.dropFirst().sink { _ in changed.send() },
         ]
         return m
     }

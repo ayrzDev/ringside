@@ -177,7 +177,9 @@ struct NotchRootView: View {
                         deepSeekPricingSchedule: model.deepSeekPricingSchedule,
                         tailOffset: tooltipTailOffset(index: index, snapshot: snapshot),
                         onFocusSession: model.onFocusSession,
-                        accountCap: model.accountCap(for: snapshot)
+                        groupPlan: model.groupCardPlan(for: snapshot),
+                        groupProjects: model.groupProjects(for: snapshot),
+                        onSelectCostRange: model.selectGroupRange
                     )
                         // Deliberately *no* `.id` here: the card is one object
                         // that travels and resizes between cells, which reads

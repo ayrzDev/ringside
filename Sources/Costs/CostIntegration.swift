@@ -45,11 +45,46 @@ enum Costs {
     static func decorate(_ snapshot: ProviderSnapshot) -> ProviderSnapshot {
         // The suite compares cells to what it fed in; the machine's own
         // accounts and transcripts must not leak into that.
-        guard !Runtime.isUnderTest, snapshot.tokenUsage == nil,
+        guard !Runtime.isUnderTest else { return snapshot }
+        // A grouped cell has no cost model of its own: its accounts do. Their
+        // snapshots stay as published, so this can be run again when the
+        // transcripts have been read further.
+        if let group = snapshot.accountGroup {
+            var snapshot = snapshot
+            snapshot.accountGroup?.usage = GroupUsage.usage(of: group.accounts.map(\.snapshot)) { id in
+                guard let model = CostModels.model(for: id), let usage = model.tokenUsage else { return nil }
+                return (usage, model.folder)
+            }
+            return snapshot
+        }
+        guard snapshot.tokenUsage == nil,
               let usage = CostModels.model(for: snapshot.id)?.tokenUsage else { return snapshot }
         var snapshot = snapshot
         snapshot.tokenUsage = usage
         return snapshot
+    }
+
+    /// The chosen tab of the grouped cards' project lists, the same on every
+    /// display and apart from the single cards'.
+    static var groupRange: CostRange {
+        get {
+            let saved = CostRange(rawValue: UserDefaults.standard.string(forKey: "groupCostRange") ?? "")
+            return saved.flatMap { CostSection.tabs.contains($0) ? $0 : nil } ?? .weekly
+        }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "groupCostRange") }
+    }
+
+    /// The accounts of a group with transcripts on this Mac, each asked to read
+    /// for `range`. An account without them is never waited for.
+    static func groupMembers(_ group: AccountGroup, range: CostRange) -> [GroupMember] {
+        group.accounts.compactMap { CostModels.model(for: $0.id) }
+            .filter { $0.tokenUsage != nil }
+            .map { model in
+                model.groupRange = range
+                return GroupMember(id: model.account.id, folder: model.folder,
+                                   billsPerToken: model.account.billing == .api,
+                                   creditBacked: model.creditBacked, work: model.work)
+            }
     }
 
     static func attach(to store: UsageStore) {

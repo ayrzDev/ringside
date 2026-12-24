@@ -1263,7 +1263,9 @@ private struct SessionList: View {
 private struct AccountGroupContent: View {
     let snapshot: ProviderSnapshot
     let group: AccountGroup
-    let shown: Int
+    let plan: NotchLayout.GroupCardPlan
+    var projects: GroupProjects?
+    let onSelectCostRange: (CostRange) -> Void
     var activity: ActivitySummary?
     let now: Date
     let sessionCap: Int
@@ -1273,7 +1275,7 @@ private struct AccountGroupContent: View {
     @Environment(\.tooltipSecondaryInk) private var secondaryInk
     @Environment(\.typographyScale) private var typographyScale
 
-    private var listed: [AccountGroup.Account] { Array(group.accounts.prefix(max(0, shown))) }
+    private var listed: [AccountGroup.Account] { Array(group.accounts.prefix(max(0, plan.accounts))) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -1301,8 +1303,16 @@ private struct AccountGroupContent: View {
             }
             .padding(.top, NotchLayout.headerToBlock)
 
+            if plan.showsTokens, let usage = group.usage {
+                CodexUsageSection(usage: usage, now: now)
+            }
+
             if let activity, !activity.sessions.isEmpty {
                 SessionList(summary: activity, now: now, cap: sessionCap, onFocus: onFocusSession)
+            }
+
+            if let rows = plan.projectRows, let projects {
+                GroupCostSection(projects: projects, rows: rows, onSelect: onSelectCostRange)
             }
         }
     }
@@ -1590,8 +1600,11 @@ struct TooltipCard: View {
     /// A tap on a session row jumps to that session's terminal — nil leaves
     /// the rows as plain text.
     var onFocusSession: ((pid_t) -> Void)? = nil
-    /// Accounts a grouped card lists, as the view model solved it.
-    var accountCap: Int = NotchLayout.defaultAccountCap
+    /// What a grouped card lists, as the view model solved it.
+    var groupPlan = NotchLayout.GroupCardPlan(accounts: NotchLayout.defaultAccountCap)
+    /// The rows of a grouped card's project list, and what its tabs do.
+    var groupProjects: GroupProjects? = nil
+    var onSelectCostRange: (CostRange) -> Void = { _ in }
     @Environment(\.typographyScale) private var typographyScale
 
     /// The same figure the hover region uses, so what is drawn and what is
@@ -1599,7 +1612,7 @@ struct TooltipCard: View {
     private var height: CGFloat {
         if snapshot.id == TasksProvider.providerID { return TasksCard.height(rows: taskRows) }
         if let group = snapshot.accountGroup {
-            return NotchLayout.groupCardHeight(group, shown: accountCap,
+            return NotchLayout.groupCardHeight(group, plan: groupPlan,
                                                sessionCount: activity?.sessions.count ?? 0,
                                                sessionCap: sessionCap,
                                                typographyScale: typographyScale)
@@ -1640,7 +1653,9 @@ struct TooltipCard: View {
                         .id(snapshot.id)
                         .transition(.opacity.animation(NotchMotion.crossfade))
                 } else if let group = snapshot.accountGroup {
-                    AccountGroupContent(snapshot: snapshot, group: group, shown: accountCap,
+                    AccountGroupContent(snapshot: snapshot, group: group, plan: groupPlan,
+                                        projects: groupProjects,
+                                        onSelectCostRange: onSelectCostRange,
                                         activity: activity, now: now,
                                         sessionCap: sessionCap,
                                         resetTimeFormat: resetTimeFormat,

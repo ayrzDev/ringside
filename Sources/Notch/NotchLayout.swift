@@ -514,20 +514,14 @@ enum NotchLayout {
 
         // "What used it": a line of range tabs, then one line per project.
         if costRows > 0 {
-            height += blockSpacing + bodyLine
-                + CGFloat(costRows) * (bodyLine + sessionRowGap)
+            height += projectSectionHeight(rows: costRows, bodyLine: bodyLine)
         }
 
         height += usageDetailHeight(usageDetailGroupCount,
                                     showsPricing: showsDeepSeekPricing)
 
         if hasTokenUsage {
-            height += codexUsageTop + hairline + blockSpacing
-                + codexMetricTop + codexMetricHeight + codexMetricBottom
-                + hairline
-                + 2 * bodyLine
-                + codexUsageRowGap
-                + codexChartTop + codexChartHeight
+            height += tokenSectionHeight(bodyLine: bodyLine)
         }
 
         if sessionCount > 0 {
@@ -614,10 +608,61 @@ enum NotchLayout {
             + CGFloat(accountWindows(snapshot).count) * (line + barHeight + 2 * accountRowGap)
     }
 
-    static func groupCardHeight(_ group: AccountGroup, shown: Int,
+    private static func tokenSectionHeight(bodyLine: CGFloat) -> CGFloat {
+        codexUsageTop + hairline + blockSpacing
+            + codexMetricTop + codexMetricHeight + codexMetricBottom
+            + hairline
+            + 2 * bodyLine
+            + codexUsageRowGap
+            + codexChartTop + codexChartHeight
+    }
+
+    /// The range tabs and one line per project.
+    private static func projectSectionHeight(rows: Int, bodyLine: CGFloat) -> CGFloat {
+        blockSpacing + bodyLine + CGFloat(rows) * (bodyLine + sessionRowGap)
+    }
+
+    /// What a grouped card lists on this screen.
+    struct GroupCardPlan: Equatable {
+        var accounts: Int
+        var showsTokens = false
+        /// Rows of the project list; nil leaves it, tabs and all, off the card.
+        var projectRows: Int?
+    }
+
+    /// Accounts come first. Where not everything fits, the project list goes,
+    /// then the token statistics, and only then are accounts cut.
+    ///
+    /// Whether the list fits is judged with all its rows, so that choosing a
+    /// tab with more of them cannot take the list, and its tabs, away.
+    static func groupCardPlan(_ group: AccountGroup, cardBudget: CGFloat,
+                              sessionCount: Int, sessionCap: Int,
+                              projectRows: Int? = nil,
+                              typographyScale: CGFloat = 1) -> GroupCardPlan {
+        let fits = { (tokens: Bool, rows: Int?) in
+            groupCardHeight(group, plan: GroupCardPlan(accounts: group.total, showsTokens: tokens,
+                                                       projectRows: rows),
+                            sessionCount: sessionCount, sessionCap: sessionCap,
+                            typographyScale: typographyScale) <= cardBudget
+        }
+        let hasTokens = group.usage != nil
+        if let projectRows, fits(hasTokens, CostSection.maxRows) {
+            return GroupCardPlan(accounts: group.total, showsTokens: hasTokens, projectRows: projectRows)
+        }
+        if hasTokens, fits(true, nil) {
+            return GroupCardPlan(accounts: group.total, showsTokens: true)
+        }
+        return GroupCardPlan(accounts: accountsFitting(group, cardBudget: cardBudget,
+                                                       sessionCount: sessionCount,
+                                                       sessionCap: sessionCap,
+                                                       typographyScale: typographyScale))
+    }
+
+    static func groupCardHeight(_ group: AccountGroup, plan: GroupCardPlan,
                                 sessionCount: Int, sessionCap: Int,
                                 typographyScale: CGFloat = 1) -> CGFloat {
-        let listed = group.accounts.prefix(max(0, shown))
+        let line = cardBodyLineHeight(scale: typographyScale)
+        let listed = group.accounts.prefix(max(0, plan.accounts))
         var height = groupCardChrome(sessionCount: sessionCount, sessionCap: sessionCap,
                                      typographyScale: typographyScale)
         height += listed.reduce(0) {
@@ -625,8 +670,10 @@ enum NotchLayout {
         }
         height += CGFloat(max(0, listed.count - 1)) * accountDividerHeight
         if group.total > listed.count {
-            height += blockSpacing + cardBodyLineHeight(scale: typographyScale)
+            height += blockSpacing + line
         }
+        if plan.showsTokens { height += tokenSectionHeight(bodyLine: line) }
+        if let rows = plan.projectRows { height += projectSectionHeight(rows: rows, bodyLine: line) }
         return height
     }
 

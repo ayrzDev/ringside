@@ -47,7 +47,7 @@ struct UsageEvent {
 }
 
 /// A row in the "what used it" list.
-struct ProjectCost: Identifiable {
+struct ProjectCost: Identifiable, Equatable {
     var project: String
     var pct: Double
     var isUnexplained: Bool = false
@@ -554,7 +554,7 @@ final class CostStore {
             return totals
                 .map { ProjectCost(project: $0.key, pct: $0.value,
                                    isUnexplained: $0.key == Self.unexplainedKey) }
-                .sorted { $0.pct > $1.pct }
+                .sorted { $0.pct != $1.pct ? $0.pct > $1.pct : $0.project < $1.project }
         }
     }
 
@@ -700,7 +700,7 @@ extension CostStore {
         return byProject
             .map { ProjectCost(project: $0.key, pct: $0.value / total * 100,
                                isUnexplained: $0.key == Self.unexplainedKey) }
-            .sorted { $0.pct > $1.pct }
+            .sorted { $0.pct != $1.pct ? $0.pct > $1.pct : $0.project < $1.project }
     }
 
     /// Share of the work recorded since a given moment, as percentages summing to 100.
@@ -711,7 +711,7 @@ extension CostStore {
         return byProject
             .map { ProjectCost(project: $0.key, pct: $0.value / total * 100,
                                isUnexplained: $0.key == Self.unexplainedKey) }
-            .sorted { $0.pct > $1.pct }
+            .sorted { $0.pct != $1.pct ? $0.pct > $1.pct : $0.project < $1.project }
     }
 
     func rows(for range: CostRange) -> [ProjectCost] {
