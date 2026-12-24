@@ -484,6 +484,9 @@ final class Preferences: ObservableObject {
         didSet { L10n.apply(language) }
     }
 
+    /// Named out here for the launch, which reads it before preferences exist.
+    nonisolated static let presenceKey = "appPresence"
+
     /// Where the app itself shows up: Dock, menu bar, or nowhere.
     @Published var appPresence: AppPresence {
         didSet { defaults.set(appPresence.rawValue, forKey: Keys.presence) }
@@ -695,6 +698,11 @@ final class Preferences: ObservableObject {
         didSet { defaults.set(planCeilingMode.rawValue, forKey: Keys.planCeilingMode) }
     }
 
+    /// "Switch account" alerts — see `SwitchAdvisor`.
+    @Published var suggestsOtherAccount: Bool {
+        didSet { defaults.set(suggestsOtherAccount, forKey: Keys.suggestsOtherAccount) }
+    }
+
     /// Warning threshold percentage for plan ceiling alerts (default 80%).
     @Published var ceilingWarningThreshold: Int {
         didSet { defaults.set(ceilingWarningThreshold, forKey: Keys.ceilingWarningThreshold) }
@@ -835,7 +843,7 @@ final class Preferences: ObservableObject {
         static let visibility = "notchVisibility"
         static let autoHideMode = "autoHideMode"
         static let foldsForFullScreen = "foldsForFullScreen"
-        static let presence = "appPresence"
+        static let presence = Preferences.presenceKey
         static let notificationChannel = "notificationChannel"
         static let showsLimitsInMenuBar = "showsLimitsInMenuBar"
         static let showsWeeklyLimitInMenuBar = "showsWeeklyLimitInMenuBar"
@@ -913,6 +921,7 @@ final class Preferences: ObservableObject {
         static let showCodexExtraLimits = "showCodexExtraLimits"
         static let planCeilingMode = "planCeilingMode"
         static let ceilingWarningThreshold = "ceilingWarningThreshold"
+        static let suggestsOtherAccount = "suggestsOtherAccount"
         static let manualPlanCeilings = "manualPlanCeilings"
         static let observedPeakUsage = "observedPeakUsage"
     }
@@ -1434,6 +1443,7 @@ final class Preferences: ObservableObject {
             ?? SessionChime.defaultBlocked
         self.geminiAPIMonthlyTokenBudget = Self.storedGeminiAPIMonthlyTokenBudget(defaults: defaults)
         self.planCeilingMode = Self.storedPlanCeilingMode(defaults: defaults)
+        self.suggestsOtherAccount = defaults.object(forKey: Keys.suggestsOtherAccount) as? Bool ?? true
         self.ceilingWarningThreshold = Self.storedCeilingWarningThreshold(defaults: defaults)
         self.manualPlanCeilings = Self.storedManualPlanCeilings(defaults: defaults)
         self.observedPeakUsage = Self.storedObservedPeakUsage(defaults: defaults)

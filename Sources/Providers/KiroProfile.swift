@@ -103,7 +103,7 @@ struct KiroProfile: Equatable, Hashable {
         guard slug != nil else { return "kiro-cli login" }
         // Quote the real path, spaces and apostrophes included. A quoted ~
         // would not expand, and an unquoted slug could become shell syntax.
-        let path = "'" + home.path.replacingOccurrences(of: "'", with: "'\"'\"'") + "'"
+        let path = "'" + home.path.replacingOccurrences(of: "'", with: "'\"'\"'", options: .literal) + "'"
         return "HOME=\(path) kiro-cli login"
     }
 }

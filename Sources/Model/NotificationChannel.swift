@@ -39,8 +39,32 @@ enum ChannelNotifications {
                                     withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
             completionHandler([.banner, .list, .sound])
         }
+
+        func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                    didReceive response: UNNotificationResponse,
+                                    withCompletionHandler completionHandler: @escaping () -> Void) {
+            if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+               let id = response.notification.request.content.userInfo[ChannelNotifications.accountKey] as? String {
+                DispatchQueue.main.async { ChannelNotifications.onOpenAccount?(id) }
+            }
+            completionHandler()
+        }
     }
     private static let presenter = Presenter()
+
+    static let accountKey = "openAccount"
+    /// What a click on a banner that names an account does.
+    static var onOpenAccount: ((String) -> Void)?
+
+    /// "Switch account", with the account a click opens where it can be.
+    static func switchAccount(_ suggestion: SwitchSuggestion, opens: String?) {
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert]) { granted, _ in
+            guard granted else { return }
+            post(title: suggestion.title, body: suggestion.body, thread: suggestion.fromID,
+                 userInfo: opens.map { [accountKey: $0] } ?? [:], sound: nil)
+        }
+    }
 
     static func installPresenter() {
         UNUserNotificationCenter.current().delegate = presenter
@@ -87,11 +111,13 @@ enum ChannelNotifications {
              thread: "session|\(name)")
     }
 
-    static func post(title: String, body: String, thread: String? = nil) {
+    static func post(title: String, body: String, thread: String? = nil,
+                     userInfo: [String: String] = [:], sound: UNNotificationSound? = .default) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        content.sound = .default
+        content.sound = sound
+        content.userInfo = userInfo
         if let thread { content.threadIdentifier = thread }
         let identifier = "channel|\(thread ?? "")|\(Int(Date().timeIntervalSince1970))"
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil)) { error in

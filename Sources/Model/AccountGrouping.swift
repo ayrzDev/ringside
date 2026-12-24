@@ -22,6 +22,8 @@ struct AccountGroup: Equatable {
     var usage: CodexTokenUsage?
 
     var total: Int { accounts.count }
+    /// Accounts, not profiles: two signed in to one login are one.
+    var distinct: Int { accounts.filter { $0.snapshot.sameAccountAs == nil }.count }
 
     func contains(_ id: String) -> Bool { accounts.contains { $0.id == id } }
 }
@@ -100,6 +102,22 @@ enum AccountGrouping {
             // back to the provider's own.
             let chosen = ranked.map { names[$0.id] ?? $0.displayName }
             let uses = Dictionary(chosen.map { ($0, 1) }, uniquingKeysWith: +)
+            let names = zip(ranked, chosen).map { account, name in
+                uses[name, default: 0] > 1 ? account.displayName : name
+            }
+            // The best-ranked profile of a login speaks for it.
+            var first: [String: String] = [:]
+            let listed = zip(ranked, names).map { account, name in
+                var account = account
+                if let identity = account.accountIdentity {
+                    if let earlier = first[identity] {
+                        account.sameAccountAs = earlier
+                    } else {
+                        first[identity] = name
+                    }
+                }
+                return account
+            }
             var cell = shown[ranked[0].id] ?? ranked[0]
             cell.id = family.cellID
             cell.displayName = family.title
@@ -112,11 +130,8 @@ enum AccountGrouping {
             cell.customUsageHistory = nil
             cell.accountGroup = AccountGroup(
                 title: family.title,
-                accounts: zip(ranked, chosen).map { account, name in
-                    AccountGroup.Account(snapshot: account,
-                                         name: uses[name, default: 0] > 1 ? account.displayName : name)
-                },
-                available: ranked.filter { isUsable($0, now: now) }.count,
+                accounts: zip(listed, names).map { AccountGroup.Account(snapshot: $0, name: $1) },
+                available: listed.filter { $0.sameAccountAs == nil && isUsable($0, now: now) }.count,
                 usage: GroupUsage.usage(of: ranked, now: now))
             return cell
         }
@@ -131,6 +146,7 @@ enum AccountGrouping {
     /// accounts may still hold their last figures, which say nothing about
     /// whether they can be used.
     private static func isReadable(_ snapshot: ProviderSnapshot) -> Bool {
+        guard !snapshot.ownerSignedOut else { return false }
         switch snapshot.status {
         case .ok, .stale: return snapshot.hasReading
         default:          return false

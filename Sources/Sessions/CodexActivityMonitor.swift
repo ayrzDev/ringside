@@ -208,7 +208,8 @@ final class CodexActivityMonitor: ObservableObject, AgentActivityMonitor {
                                         name: root.label(fallback: profile.displayName),
                                         modified: conversation.at, state: conversation.state,
                                         staleAfter: staleAfter, now: now,
-                                        allowStale: conversation.isOpen)
+                                        allowStale: conversation.isOpen,
+                                        folder: root.cwd)
             else { continue }
             found.append(session)
             drawn.formUnion(conversation.members)
@@ -325,7 +326,7 @@ final class CodexActivityMonitor: ObservableObject, AgentActivityMonitor {
             next[session.id] = (session.state, at)
             return AgentSession(id: session.id, name: session.name, detail: session.detail,
                                 state: session.state, waitingFor: session.waitingFor,
-                                since: at, processID: session.processID)
+                                since: at, processID: session.processID, folder: session.folder)
         }
         entered = next
         return settled.sorted { $0.since == $1.since ? $0.id < $1.id : $0.since > $1.since }
@@ -361,7 +362,8 @@ final class CodexActivityMonitor: ObservableObject, AgentActivityMonitor {
         id: String, name: String, modified: Date,
         state: AgentSession.State = .busy,
         staleAfter: TimeInterval, now: Date,
-        allowStale: Bool = false
+        allowStale: Bool = false,
+        folder: String? = nil
     ) -> AgentSession? {
         guard allowStale || now.timeIntervalSince(modified) <= staleAfter else { return nil }
 
@@ -371,7 +373,8 @@ final class CodexActivityMonitor: ObservableObject, AgentActivityMonitor {
             detail: state == .success ? L10n.t("Complete") : L10n.t("Working"),
             state: state,
             waitingFor: nil,
-            since: modified
+            since: modified,
+            folder: folder
         )
     }
 }

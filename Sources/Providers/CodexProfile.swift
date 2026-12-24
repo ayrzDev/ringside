@@ -144,16 +144,24 @@ struct CodexProfile: Equatable, Hashable {
         return slug == nil ? "Codex" : "Codex in \(displayPath)"
     }
 
+    /// The command that opens Codex as this profile. A named one keeps its
+    /// login in a file, as `signInCommand` asked, and has to be told so again.
+    /// A `codex-auth` account is whichever one is active in `~/.codex`.
+    var launchCommand: String {
+        guard slug != nil, !isCodexAuth else { return "codex" }
+        return "CODEX_HOME=\(TerminalCommand.shellQuoted(configDirectory.path)) codex -c 'cli_auth_credentials_store=\"file\"'"
+    }
+
     var signInCommand: String {
         if let authAccount {
             let target = authAccount.alias ?? authAccount.accountKey
-            let escaped = target.replacingOccurrences(of: "'", with: "'\"'\"'")
+            let escaped = target.replacingOccurrences(of: "'", with: "'\"'\"'", options: .literal)
             return "codex-auth switch '\(escaped)'"
         }
         guard slug != nil else { return "codex login" }
         // Quote the actual path, including spaces and apostrophes. A quoted ~
         // would not expand, and an unquoted slug could become shell syntax.
-        let path = "'" + configDirectory.path.replacingOccurrences(of: "'", with: "'\"'\"'") + "'"
+        let path = "'" + configDirectory.path.replacingOccurrences(of: "'", with: "'\"'\"'", options: .literal) + "'"
         return "CODEX_HOME=\(path) codex -c 'cli_auth_credentials_store=\"file\"' login"
     }
 }

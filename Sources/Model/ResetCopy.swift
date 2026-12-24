@@ -26,6 +26,16 @@ enum ResetTimeFormat: String, CaseIterable, Identifiable {
 /// "Resets in 42 sec" inside the last minute, "Resets in 51 min" under an hour,
 /// "Resets Thu 12:00 AM" within the week, "Resets Sep 28" beyond it.
 enum ResetCopy {
+    /// How long after its reset an old reading may still say "Resetting…".
+    static let lapseGrace: TimeInterval = 120
+
+    /// A window of an old reading that has since reset: its figure is not the
+    /// current one, and nothing is about to change that.
+    static func hasLapsed(_ resetsAt: Date?, outOfDate: Bool, now: Date) -> Bool {
+        guard outOfDate, let resetsAt else { return false }
+        return now.timeIntervalSince(resetsAt) > lapseGrace
+    }
+
     /// - Parameter withAbsoluteStamp: append when it lands, in brackets —
     ///   "Resets in 2h 18m (20:30)". Only ever added to wording that is purely
     ///   relative, so a line that already names the day never says it twice.

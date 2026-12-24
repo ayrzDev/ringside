@@ -47,6 +47,7 @@ final class CostAccountStore: ObservableObject {
     static let shared = CostAccountStore()
 
     @Published private(set) var accounts: [CostAccount] = []
+    private var planAttempts: [String: Date] = [:]
 
     private struct Stored: Codable {
         var billing: CostAccount.Billing?
@@ -133,7 +134,11 @@ final class CostAccountStore: ObservableObject {
     // MARK: Plan detection (once a day, from the login the CLI already holds)
 
     func detectPlanIfDue(_ id: String) {
-        guard let a = account(id), !planIsFresh(id) else { return }
+        guard let a = account(id), !planIsFresh(id),
+              // Only a success is remembered above; a signed-out account would
+              // otherwise be read through `security` on every publication.
+              planAttempts[id].map({ Date().timeIntervalSince($0) >= 5 * 60 }) ?? true else { return }
+        planAttempts[id] = Date()
         if a.provider == "codex" {
             if let plan = CodexCredentials.account(from: a.configDirectory.appendingPathComponent("auth.json"))?.plan {
                 setPlan(id, tier: plan)

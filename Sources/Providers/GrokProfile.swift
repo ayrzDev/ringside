@@ -88,7 +88,7 @@ struct GrokProfile: Equatable, Hashable {
         guard slug != nil else { return "grok login" }
         // Quote the actual path, including spaces and apostrophes. A quoted ~
         // would not expand, and an unquoted slug could become shell syntax.
-        let path = "'" + configDirectory.path.replacingOccurrences(of: "'", with: "'\"'\"'") + "'"
+        let path = "'" + configDirectory.path.replacingOccurrences(of: "'", with: "'\"'\"'", options: .literal) + "'"
         return "GROK_HOME=\(path) grok login"
     }
 }

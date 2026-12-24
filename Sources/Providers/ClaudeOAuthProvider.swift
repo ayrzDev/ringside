@@ -36,6 +36,10 @@ actor ClaudeOAuthProvider: UsageProvider {
     /// Held between refreshes so the keychain is read once per token, not once
     /// per minute — a keychain read can put a prompt in front of the user.
     private var credentials: ClaudeCredentials?
+    /// The keychain item's date when `credentials` was read. Signing in to
+    /// another account rewrites the item while the old token stays valid.
+    private var credentialsStamp: Date?
+    nonisolated private let itemModifiedAt: @Sendable () -> Date?
     /// When the token runs out, as of the last keychain read — expired or not.
     ///
     /// Read-only bookkeeping for `ClaudeTokenRefresher`, which has to know how
@@ -142,6 +146,7 @@ actor ClaudeOAuthProvider: UsageProvider {
          session: URLSession = .shared,
          archive: UsageArchive = UsageArchive(),
          loadCredentials: (@Sendable () throws -> ClaudeCredentials)? = nil,
+         itemModifiedAt: (@Sendable () -> Date?)? = nil,
          cli: ClaudeUsageCLI? = ClaudeUsageCLI.locate(),
          cliRefreshInterval: TimeInterval = 5 * 60,
          liveCLIRefreshInterval: TimeInterval = 90,
@@ -166,6 +171,8 @@ actor ClaudeOAuthProvider: UsageProvider {
         let keychain = ClaudeKeychain(profile: profile)
         self.keychain = keychain
         self.loadCredentials = loadCredentials ?? { try keychain.load() }
+        self.itemModifiedAt = itemModifiedAt
+            ?? { KeychainItem.modifiedAt(services: keychain.services) }
         self.session = session
         self.archive = archive
         // Pick the back-off back up where the last run left it, so relaunching
@@ -552,6 +559,13 @@ actor ClaudeOAuthProvider: UsageProvider {
     }
 
     private func currentToken() throws -> String {
+        // Attributes only, so it costs no prompt.
+        let stamp = itemModifiedAt()
+        // No date is a probe that did not answer, not a rewrite.
+        if credentials != nil, let stamp, stamp != credentialsStamp {
+            credentials = nil
+            keychain.forgetCached()
+        }
         if let credentials, !credentials.isExpired {
             return credentials.accessToken
         }
@@ -572,6 +586,7 @@ actor ClaudeOAuthProvider: UsageProvider {
         // with its age rather than demand a sign-in that is not needed.
         guard !fresh.isExpired else { throw UsageProviderError.credentialExpired }
         credentials = fresh
+        credentialsStamp = stamp
         return fresh.accessToken
     }
 
@@ -617,6 +632,29 @@ actor ClaudeOAuthProvider: UsageProvider {
     /// Reached only from "Allow access…", so this is the one path allowed to
     /// raise the keychain dialogue — see `ClaudeKeychain.askAgain`.
     nonisolated func forgetCachedCredential() { keychain.askAgain() }
+
+    /// Attributes only: no prompt and no `security` run.
+    nonisolated func credentialStamp() -> Date? { itemModifiedAt() }
+
+    /// From the profile's `.claude.json`: the account and the organization
+    /// its usage is counted against.
+    nonisolated func accountIdentity() -> String? { profile.accountIdentity() }
+
+    func accountChanged() async {
+        credentials = nil
+        keychain.forgetCached()
+        tokenExpiry = nil
+        lastEndpoint = nil
+        endpointFetch = nil
+        lastCLIWindows = nil
+        lastCLIPlan = nil
+        lastCLIFailure = nil
+        consecutiveCLIFailures = 0
+        lastDesktopMiss = nil
+        retryNoEarlierThan = nil
+        consecutiveRateLimits = 0
+        archive.saveBackoffUntil(nil, providerID: id)
+    }
 
     /// Read the keychain again, ignoring anything held, and report the expiry.
     ///

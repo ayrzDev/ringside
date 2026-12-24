@@ -6,6 +6,8 @@ struct UsageResetCard: View {
     let direction: NotchEdge.TooltipDirection
     var tailOffset: CGFloat = 0
     var onDismiss: (() -> Void)? = nil
+    /// Set on a notice that suggests an account: a click opens it.
+    var onOpen: (() -> Void)? = nil
 
     @Environment(\.codenotchAccentColor) private var accentColor
     @Environment(\.codenotchReduceTransparency) private var reduceTransparency
@@ -38,6 +40,18 @@ struct UsageResetCard: View {
     }
 
     var body: some View {
+        if let onOpen {
+            surface
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onOpen)
+                .help(L10n.t("Open with this account"))
+                .accessibilityAction(named: Text(L10n.t("Open with this account")), onOpen)
+        } else {
+            surface
+        }
+    }
+
+    private var surface: some View {
         stack
             .background {
                 // `isGlass` is only ever true where `glassEffect` exists; the

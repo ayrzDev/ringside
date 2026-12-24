@@ -38,6 +38,18 @@ enum CodexCredentials {
         return Credential(accessToken: auth.tokens.access_token, accountID: auth.tokens.account_id)
     }
 
+    /// The workspace and who is signed in to it, from one reading of the file.
+    /// Nothing about the token's age: it says whose it is all the same.
+    static func identity(at url: URL) -> String? {
+        guard let data = try? Data(contentsOf: url),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tokens = root["tokens"] as? [String: Any],
+              let accountID = tokens["account_id"] as? String, !accountID.isEmpty
+        else { return nil }
+        let email = (tokens["id_token"] as? String).flatMap { claims(inJWT: $0)?["email"] as? String }
+        return AccountIdentity.make([accountID, email])
+    }
+
     static func account(from url: URL = authURL, source: String = "Codex") -> ProviderAccount? {
         guard let data = try? Data(contentsOf: url),
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],

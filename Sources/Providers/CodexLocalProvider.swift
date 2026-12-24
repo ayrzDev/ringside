@@ -68,6 +68,20 @@ actor CodexLocalProvider: UsageProvider {
         return CodexCredentials.account(from: authURL, source: profile.sourceName)
     }
 
+    /// A `codex-auth` profile is one fixed account, whatever `auth.json`
+    /// holds at the moment.
+    nonisolated func accountIdentity() -> String? {
+        guard !profile.isCodexAuth else { return nil }
+        return Self.identities.value(at: authURL) { CodexCredentials.identity(at: $0) }
+    }
+
+    private static let identities = FileParseCache<String>()
+
+    func accountChanged() async {
+        retryNoEarlierThan = nil
+        archive.saveBackoffUntil(nil, providerID: id)
+    }
+
     func fetchSnapshot() async throws -> ProviderSnapshot {
         let now = Date()
         if let retryNoEarlierThan, retryNoEarlierThan > now {

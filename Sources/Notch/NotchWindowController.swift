@@ -1600,7 +1600,7 @@ final class NotchWindowController {
         }
         // The grip is held, not clicked: an open hand, ready to close on it.
         let pointing = Self.wantsPointingHand(isExpanded: model.isExpanded, cellIndex: target)
-            || overHandle
+            || overHandle || isOverOpeningAlert(local, geometry)
         setCursor(overMove ? .openHand : pointing ? .pointingHand : nil)
 
         panel.allowsKeyboard = model.isExpanded
@@ -1628,6 +1628,13 @@ final class NotchWindowController {
         }
 
         updateInteractiveRects(using: geometry)
+    }
+
+    /// Over an alert card that a click answers by opening an account.
+    private func isOverOpeningAlert(_ local: CGPoint, _ geometry: CursorGeometry) -> Bool {
+        guard model.isExpanded, model.hoveredIndex == nil, let event = model.activeResetAlert,
+              model.openTarget(of: event) != nil else { return false }
+        return geometry.resetCardRect(event: event)?.contains(local) == true
     }
 
     /// **A pointer out past the panel of a folded notch with nothing of a
@@ -1782,6 +1789,8 @@ final class NotchWindowController {
             onOpenSettings?()
             return
         }
+        // The card takes its own tap; nothing underneath may answer it too.
+        if isOverOpeningAlert(local, cursorGeometry) { return }
         // A peek is a question — "this one just finished, do you want it?" —
         // and the click that follows is the answer. It outranks pinning and
         // refetching for as long as the offer stands, and for no longer.

@@ -322,11 +322,20 @@ final class CostStore {
     /// so the table stops growing while nothing changes. Two rows, not one, because
     /// the older one is the first of the run: `anchor` and `periods` need its time.
     /// The readers see the same first time, peak, reset time and latest sample.
-    func recordSample(window: CostWindow, pct: Double, resetsAt: Date? = nil, at date: Date = Date()) {
+    ///
+    /// `restart` marks the first reading of another account: it is compared
+    /// with nothing, so the gap between the two accounts is nobody's work.
+    func recordSample(window: CostWindow, pct: Double, resetsAt: Date? = nil, at date: Date = Date(),
+                      restart: Bool = false) {
         queue.sync {
             let ts = Int(date.timeIntervalSince1970)
             let resets = resetsAt.map { Int($0.timeIntervalSince1970) }
             let recent = lastSamples(window, count: 2)
+            if restart {
+                insertSample(window: window, pct: pct, ts: ts, resetsAt: resetsAt)
+                insertBoundary(window: window, ts: ts)
+                return
+            }
             if recent.count == 2, ts >= recent[0].ts,
                recent.allSatisfy({ $0.pct == pct && $0.resetsAt == resets }) {
                 moveSample(id: recent[0].id, to: ts)

@@ -480,9 +480,14 @@ private struct PaceMarker: View {
 /// One metered window: label and reset copy on a line, a track bar, then the
 /// percentage burned — or what is left, when the notch is set that way.
 private struct LimitWindowRow: View {
+    /// How faint the bar of a figure that no longer holds is drawn.
+    static let lapsedOpacity = 0.3
+
     let window: LimitWindow
     var inset: CGFloat = 0
     let fidelity: Fidelity
+    /// The reading is old: a window past its reset must not look current.
+    var outOfDate = false
     let now: Date
     let resetTimeFormat: ResetTimeFormat
     let showsUsagePace: Bool
@@ -525,9 +530,18 @@ private struct LimitWindowRow: View {
             .foregroundColor(pace.isDeficit ? .orange : secondaryInk)
     }
 
+    private var lapsed: Bool {
+        ResetCopy.hasLapsed(window.resetsAt, outOfDate: outOfDate, now: now)
+    }
+
     /// Blank rather than invented: some providers never say when the window rolls.
     private var resetText: String {
-        window.resetsAt.map {
+        if lapsed {
+            let full = L10n.t("Reset · not updated yet")
+            return NotchLayout.splitRowFits(leading: window.label, trailing: full, width: trackWidth)
+                ? full : L10n.t("Reset")
+        }
+        return window.resetsAt.map {
             ResetCopy.text(for: $0, now: now, format: resetTimeFormat,
                            withAbsoluteStamp: showsResetStamp)
         } ?? ""
@@ -557,6 +571,7 @@ private struct LimitWindowRow: View {
                     ZStack(alignment: .leading) {
                         Capsule().fill(Palette.barTrack)
                         Capsule().fill(barColor).frame(width: fillWidth)
+                            .opacity(lapsed ? Self.lapsedOpacity : 1)
                     }
                     .frame(width: trackWidth, height: NotchLayout.barHeight)
                     .overlay(alignment: .leading) {
@@ -570,7 +585,7 @@ private struct LimitWindowRow: View {
 
                 Text("\(window.usedFraction == nil ? "" : fidelity.qualifier)\(window.detail ?? window.summary(showingRemaining: showsRemaining))\(paceText)")
                     .font(Typography.cardBody(scale: typographyScale))
-                    .foregroundStyle(Palette.textPrimary)
+                    .foregroundStyle(lapsed ? secondaryInk : Palette.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                     .padding(.top, NotchLayout.barToUsed)
@@ -793,6 +808,14 @@ struct ProviderLimitsContent: View {
                     .padding(.top, NotchLayout.headerToBlock)
             }
 
+            if let note = snapshot.signedOutNote {
+                Text(note)
+                    .font(Typography.cardBody(scale: typographyScale))
+                    .foregroundStyle(secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, NotchLayout.headerToBlock)
+            }
+
             if let message = snapshot.statusMessage {
                 Text(message)
                     .font(Typography.cardBody(scale: typographyScale))
@@ -817,7 +840,7 @@ struct ProviderLimitsContent: View {
 
                                 VStack(alignment: .leading, spacing: NotchLayout.blockSpacing) {
                                     ForEach(Array(group.windows.enumerated()), id: \.element.id) { windowIndex, window in
-                                        LimitWindowRow(window: window, inset: 2 * Design.px(16), fidelity: snapshot.fidelity, now: now, resetTimeFormat: resetTimeFormat, showsUsagePace: showUsagePace, showsResetStamp: stamps, showsRemaining: showsRemaining)
+                                        LimitWindowRow(window: window, inset: 2 * Design.px(16), fidelity: snapshot.fidelity, outOfDate: snapshot.isOutOfDate, now: now, resetTimeFormat: resetTimeFormat, showsUsagePace: showUsagePace, showsResetStamp: stamps, showsRemaining: showsRemaining)
                                             .padding(.top, windowIndex == 0 ? 0 : NotchLayout.blockSpacing)
                                     }
                                 }
@@ -830,7 +853,7 @@ struct ProviderLimitsContent: View {
                             .padding(.top, groupIndex == 0 ? NotchLayout.headerToBlock : Design.px(28))
                         } else {
                             ForEach(Array(group.windows.enumerated()), id: \.element.id) { windowIndex, window in
-                                LimitWindowRow(window: window, fidelity: snapshot.fidelity, now: now, resetTimeFormat: resetTimeFormat, showsUsagePace: showUsagePace, showsResetStamp: stamps, showsRemaining: showsRemaining)
+                                LimitWindowRow(window: window, fidelity: snapshot.fidelity, outOfDate: snapshot.isOutOfDate, now: now, resetTimeFormat: resetTimeFormat, showsUsagePace: showUsagePace, showsResetStamp: stamps, showsRemaining: showsRemaining)
                                     .padding(.top, (groupIndex == 0 && windowIndex == 0) ? NotchLayout.headerToBlock : NotchLayout.blockSpacing)
                             }
                         }
@@ -1266,6 +1289,8 @@ private struct AccountGroupContent: View {
     let plan: NotchLayout.GroupCardPlan
     var projects: GroupProjects?
     let onSelectCostRange: (CostRange) -> Void
+    let openableAccounts: Set<String>
+    var onOpenAccount: ((String) -> Void)?
     var activity: ActivitySummary?
     let now: Date
     let sessionCap: Int
@@ -1277,10 +1302,16 @@ private struct AccountGroupContent: View {
 
     private var listed: [AccountGroup.Account] { Array(group.accounts.prefix(max(0, plan.accounts))) }
 
+    private func opener(_ account: AccountGroup.Account) -> (() -> Void)? {
+        guard let onOpenAccount,
+              AccountOpening.isOffered(account.snapshot, openable: openableAccounts) else { return nil }
+        return { onOpenAccount(account.id) }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             TooltipHeader(title: group.title,
-                          subtitle: L10n.t("\(group.available) of \(group.total) available")) {
+                          subtitle: L10n.t("\(group.available) of \(group.distinct) available")) {
                 ProviderGlyphView(glyph: snapshot.glyph, customIconFilename: nil)
                     .foregroundStyle(Palette.textPrimary)
             }
@@ -1293,7 +1324,7 @@ private struct AccountGroupContent: View {
                             .frame(height: NotchLayout.hairline)
                     }
                     AccountBlock(account: account, now: now, resetTimeFormat: resetTimeFormat,
-                                 showsRemaining: showsRemaining)
+                                 showsRemaining: showsRemaining, onOpen: opener(account))
                 }
                 if group.total > listed.count {
                     Text(L10n.t("+\(group.total - listed.count) more"))
@@ -1323,10 +1354,15 @@ private struct AccountBlock: View {
     let now: Date
     let resetTimeFormat: ResetTimeFormat
     let showsRemaining: Bool
+    /// Set where a click opens the account in a terminal.
+    var onOpen: (() -> Void)?
+    @State private var hovered = false
+    @Environment(\.previewHoveredAccount) private var previewHovered
     @Environment(\.tooltipSecondaryInk) private var secondaryInk
     @Environment(\.typographyScale) private var typographyScale
 
     private var snapshot: ProviderSnapshot { account.snapshot }
+    private var isLit: Bool { onOpen != nil && (hovered || previewHovered == account.id) }
 
     private var age: String {
         guard snapshot.hasReading, let since = snapshot.status.staleSince, since != .distantPast
@@ -1345,6 +1381,11 @@ private struct AccountBlock: View {
                     .truncationMode(.middle)
                 Spacer(minLength: 0)
                 Text(age).foregroundStyle(secondaryInk).lineLimit(1).fixedSize()
+                if isLit {
+                    Image(systemName: "arrow.up.forward.square")
+                        .foregroundStyle(Palette.textPrimary)
+                        .accessibilityHidden(true)
+                }
             }
             .frame(height: line)
 
@@ -1362,13 +1403,57 @@ private struct AccountBlock: View {
             }
             ForEach(NotchLayout.accountWindows(snapshot)) { window in
                 AccountWindowRow(window: window, isWeekly: window.id == snapshot.weeklyID,
-                                 fidelity: snapshot.fidelity,
+                                 fidelity: snapshot.fidelity, outOfDate: snapshot.isOutOfDate,
                                  now: now, resetTimeFormat: resetTimeFormat,
                                  showsRemaining: showsRemaining)
             }
         }
         .font(Typography.cardBody(scale: typographyScale))
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Drawn past the block's own edges, so lighting it moves nothing.
+        .background {
+            if isLit {
+                RoundedRectangle(cornerRadius: Design.px(14))
+                    .fill(Palette.ringTrack.opacity(0.45))
+                    .padding(-Design.px(10))
+            }
+        }
+        .modifier(OpensAccount(name: account.name, onOpen: onOpen, hovered: $hovered))
+    }
+}
+
+/// Everything that says a block can be clicked, or nothing at all.
+private struct OpensAccount: ViewModifier {
+    let name: String
+    let onOpen: (() -> Void)?
+    @Binding var hovered: Bool
+
+    func body(content: Content) -> some View {
+        if let onOpen {
+            content
+                .contentShape(Rectangle())
+                .onHover { hovered = $0 }
+                .onTapGesture(perform: onOpen)
+                .help(L10n.t("Open with this account"))
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel(L10n.t("Open \(name)"))
+                .accessibilityAction(.default, onOpen)
+        } else {
+            content
+        }
+    }
+}
+
+private struct PreviewHoveredAccountKey: EnvironmentKey {
+    static var defaultValue: String? { nil }
+}
+
+extension EnvironmentValues {
+    /// An account drawn as hovered, for renders: nothing can point at them.
+    var previewHoveredAccount: String? {
+        get { self[PreviewHoveredAccountKey.self] }
+        set { self[PreviewHoveredAccountKey.self] = newValue }
     }
 }
 
@@ -1378,6 +1463,7 @@ private struct AccountWindowRow: View {
     let window: LimitWindow
     let isWeekly: Bool
     let fidelity: Fidelity
+    let outOfDate: Bool
     let now: Date
     let resetTimeFormat: ResetTimeFormat
     let showsRemaining: Bool
@@ -1389,6 +1475,10 @@ private struct AccountWindowRow: View {
     @Environment(\.tooltipSecondaryInk) private var secondaryInk
 
     private var used: Double { window.usedFraction ?? 0 }
+
+    private var lapsed: Bool {
+        ResetCopy.hasLapsed(window.resetsAt, outOfDate: outOfDate, now: now)
+    }
 
     private var color: Color {
         if let override = window.bandOverride { return override.color(accent: accentColor) }
@@ -1417,12 +1507,14 @@ private struct AccountWindowRow: View {
     /// would not fit beside the figure: larger text, mostly.
     private func reset(beside leading: String) -> String {
         guard let resetsAt = window.resetsAt else { return "" }
-        let full = ResetCopy.text(for: resetsAt, now: now, format: resetTimeFormat)
+        let full = lapsed ? L10n.t("Reset · not updated yet")
+            : ResetCopy.text(for: resetsAt, now: now, format: resetTimeFormat)
         let font = NotchLayout.cardBodyFont(scale: typographyScale)
         let width = [leading, full].reduce(NotchLayout.splitRowGap + NotchLayout.splitRowSlack) {
             $0 + ($1 as NSString).size(withAttributes: [.font: font]).width
         }
         guard width > NotchLayout.cardTextWidth else { return full }
+        if lapsed { return L10n.t("Reset") }
         if resetTimeFormat == .remaining {
             return ResetCopy.countdown(to: resetsAt, now: now) ?? full
         }
@@ -1434,7 +1526,7 @@ private struct AccountWindowRow: View {
         VStack(alignment: .leading, spacing: NotchLayout.accountRowGap) {
             HStack(spacing: NotchLayout.splitRowGap) {
                 Text(leading)
-                    .foregroundStyle(Palette.textPrimary)
+                    .foregroundStyle(lapsed ? secondaryInk : Palette.textPrimary)
                     .monospacedDigit()
                     .layoutPriority(1)
                 Spacer(minLength: 0)
@@ -1451,6 +1543,7 @@ private struct AccountWindowRow: View {
                     Capsule().fill(Palette.barTrack)
                     if fraction > 0 {
                         Capsule().fill(color)
+                            .opacity(lapsed ? LimitWindowRow.lapsedOpacity : 1)
                             .frame(width: max(NotchLayout.barHeight, proxy.size.width * CGFloat(fraction)))
                     }
                 }
@@ -1605,6 +1698,9 @@ struct TooltipCard: View {
     /// The rows of a grouped card's project list, and what its tabs do.
     var groupProjects: GroupProjects? = nil
     var onSelectCostRange: (CostRange) -> Void = { _ in }
+    /// The accounts of a grouped card that a click opens, and what it does.
+    var openableAccounts: Set<String> = []
+    var onOpenAccount: ((String) -> Void)? = nil
     @Environment(\.typographyScale) private var typographyScale
 
     /// The same figure the hover region uses, so what is drawn and what is
@@ -1628,6 +1724,7 @@ struct TooltipCard: View {
             sessionCap: sessionCap,
             statusMessage: snapshot.statusMessage,
             blockMessage: snapshot.block?.summary(now: now),
+            signedOutNote: snapshot.signedOutNote,
             hasTokenUsage: snapshot.tokenUsage != nil || snapshot.customUsageHistory != nil,
             hasPlan: snapshot.plan != nil,
             hasResetCredits: snapshot.availableResetCredits(at: now) != nil,
@@ -1656,6 +1753,8 @@ struct TooltipCard: View {
                     AccountGroupContent(snapshot: snapshot, group: group, plan: groupPlan,
                                         projects: groupProjects,
                                         onSelectCostRange: onSelectCostRange,
+                                        openableAccounts: openableAccounts,
+                                        onOpenAccount: onOpenAccount,
                                         activity: activity, now: now,
                                         sessionCap: sessionCap,
                                         resetTimeFormat: resetTimeFormat,

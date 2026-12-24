@@ -135,9 +135,16 @@ final class CostModel: ObservableObject {
         if allowance != win { allowance = win; if range == .session && win == .credits { range = .weekly } }
         CostAccountStore.shared.detectPlanIfDue(account.id)
 
+        var restart = false
+        if let identity = snap.accountIdentity {
+            let key = "costSampleAccount.\(account.id)"
+            let sampled = UserDefaults.standard.string(forKey: key)
+            restart = sampled != nil && sampled != identity
+            if sampled != identity { UserDefaults.standard.set(identity, forKey: key) }
+        }
         Task.detached(priority: .utility) {
             for s in samples {
-                store.recordSample(window: s.window, pct: s.pct, resetsAt: s.resetsAt)
+                store.recordSample(window: s.window, pct: s.pct, resetsAt: s.resetsAt, restart: restart)
             }
             await MainActor.run { self.reload() }
         }

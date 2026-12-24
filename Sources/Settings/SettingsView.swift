@@ -1819,6 +1819,12 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+
+                Toggle(L10n.t("Suggest another account"), isOn: $preferences.suggestsOtherAccount)
+                Text(L10n.t("When an account is nearly used up and another one of the same provider has room."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .formStyle(.grouped)

@@ -257,6 +257,10 @@ final class UsageStore: ObservableObject {
     /// How often to look when nothing is running.
     private let idleRefreshInterval: TimeInterval
     private var lastAttempt: Date?
+    /// Providers whose owning app emptied the login: when they were last
+    /// asked, and the credential's date then. Cleared by a good reading.
+    private var signedOutByOwner: [String: (at: Date, stamp: Date?)] = [:]
+    static let signedOutInterval: TimeInterval = 5 * 60
     /// When each provider last had a fetch asked of it by its work stopping.
     private var lastWorkFinished: [String: Date] = [:]
     /// The least time between two refreshes somebody's attention asked for.
@@ -343,6 +347,18 @@ final class UsageStore: ObservableObject {
         lastGood = archive.load()
         for provider in providers where provider.kind == .localRuntime {
             lastGood.removeValue(forKey: provider.id)
+        }
+        // Signed in to another account while the app was closed: what was
+        // remembered is the previous one's. The first fetch records the new one.
+        for provider in providers {
+            guard lastGood[provider.id] != nil,
+                  let recorded = archive.loadIdentity(providerID: provider.id) else { continue }
+            if Self.identity(of: provider, known: recorded) != recorded {
+                lastGood.removeValue(forKey: provider.id)
+                archive.forget(provider.id)
+            } else {
+                lastGood[provider.id]?.snapshot.accountIdentity = recorded
+            }
         }
         // Pruned here as well as in `didSet`, because `didSet` cannot be relied
         // on to run: it guards against a no-op change, and the value the
@@ -478,7 +494,7 @@ final class UsageStore: ObservableObject {
         // A manual-only provider still refreshes the moment a window rolls
         // over: its numbers are guaranteed to have moved, and a reset is rare
         // enough that the cost is nothing like the idle tick's.
-        refreshNow(freshness: freshnessWanted, includeIdleSkipped: rolledOver)
+        refreshNow(freshness: freshnessWanted, includeIdleSkipped: rolledOver, unprompted: true)
     }
 
     /// True when a window's `resetsAt` fell between the last attempt and now.
@@ -551,8 +567,11 @@ final class UsageStore: ObservableObject {
     /// - Parameter includeIdleSkipped: false leaves manual-only providers out:
     ///   their fetch is expensive enough to spend only on a look, a rollover,
     ///   or a click — not on every idle tick.
+    /// - Parameter unprompted: nobody asked for this pass, so a signed-out
+    ///   account that is not due is left out of it.
     @discardableResult
-    func refreshNow(freshness: UsageFreshness, includeIdleSkipped: Bool = true) -> Task<Void, Never>? {
+    func refreshNow(freshness: UsageFreshness, includeIdleSkipped: Bool = true,
+                    unprompted: Bool = false) -> Task<Void, Never>? {
         guard !isRefreshing else {
             Log.usage.notice("refresh skipped: one already in flight")
             return refreshTask
@@ -560,7 +579,8 @@ final class UsageStore: ObservableObject {
         isRefreshing = true
         lastAttempt = pollingNow()
         let pass = Task { [weak self] in
-            await self?.refresh(freshness: freshness, includeIdleSkipped: includeIdleSkipped)
+            await self?.refresh(freshness: freshness, includeIdleSkipped: includeIdleSkipped,
+                                unprompted: unprompted)
             self?.finish()
         }
         refreshTask = pass
@@ -602,7 +622,7 @@ final class UsageStore: ObservableObject {
         // The spacing is not relaxed for `.fromSource`, and not tightened
         // either: what the setting changes is what an answer may be served from,
         // never how often one is asked for.
-        refreshNow(freshness: asksProviderOnLook() ? .fromSource : .live)
+        refreshNow(freshness: asksProviderOnLook() ? .fromSource : .live, unprompted: true)
     }
 
     /// Stops waiting for a pass that has not come back, so the next tick can
@@ -670,15 +690,25 @@ final class UsageStore: ObservableObject {
         await refresh(freshness: freshnessWanted)
     }
 
-    func refresh(freshness: UsageFreshness, includeIdleSkipped: Bool = true) async {
+    func refresh(freshness: UsageFreshness, includeIdleSkipped: Bool = true,
+                 unprompted: Bool = false) async {
         // The provider tasks below do not inherit this task's cancellation.
         guard !Task.isCancelled else { return }
         let tasks = orderedProviders.filter {
             !disconnected.contains($0.id) && (includeIdleSkipped || !$0.skipsIdleRefresh)
+                && !(unprompted && isResting($0))
         }.map {
             beginRefresh($0, freshness: freshness)
         }
         for task in tasks { await task.value }
+    }
+
+    /// A signed-out account can only answer the same until its credential
+    /// changes, and asking costs a keychain read through the `security` tool.
+    private func isResting(_ provider: UsageProvider) -> Bool {
+        guard let last = signedOutByOwner[provider.id] else { return false }
+        return pollingNow().timeIntervalSince(last.at) < Self.signedOutInterval
+            && provider.credentialStamp().map { $0 == last.stamp } ?? true
     }
 
     /// Refetch one provider, leaving the others alone.
@@ -758,6 +788,7 @@ final class UsageStore: ObservableObject {
 
     private func cancelRefresh(providerID: String) {
         generations[providerID, default: 0] += 1
+        signedOutByOwner[providerID] = nil
         fetchTasks.removeValue(forKey: providerID)?.cancel()
         refreshing.remove(providerID)
     }
@@ -935,9 +966,11 @@ final class UsageStore: ObservableObject {
         // A scheduled task can be disconnected before it begins; avoid reading
         // its credential at all, as well as rejecting an obsolete response.
         guard acceptsResult(from: provider, generation: generation) else { return nil }
+        let identity = await adoptAccount(of: provider)
         do {
-            let fresh = try await provider.fetchSnapshot(freshness: freshness)
+            var fresh = try await provider.fetchSnapshot(freshness: freshness)
             guard acceptsResult(from: provider, generation: generation) else { return nil }
+            fresh.accountIdentity = identity
             // Model residency becomes untrue as soon as a server stops. It must
             // never use quota's last-good cache or survive an app relaunch.
             if provider.kind == .usage {
@@ -945,6 +978,7 @@ final class UsageStore: ObservableObject {
                 archive.save(lastGood)
             }
             refusedAccess.remove(provider.id)
+            signedOutByOwner[provider.id] = nil
             // A reading that actually came back is proof the credential works,
             // whatever was thought a moment ago. The only way this clears —
             // there is no timer and nothing retries.
@@ -963,6 +997,33 @@ final class UsageStore: ObservableObject {
         }
     }
 
+    /// Forgets what belonged to the previous login when this provider's has
+    /// changed, before anything is fetched for the new one.
+    private func adoptAccount(of provider: UsageProvider) async -> String? {
+        let recorded = archive.loadIdentity(providerID: provider.id)
+        let identity = Self.identity(of: provider, known: recorded)
+        if let identity, recorded != identity {
+            archive.saveIdentity(identity, providerID: provider.id)
+            if recorded != nil {
+                lastGood[provider.id] = nil
+                archive.forget(provider.id)
+                signedOutByOwner[provider.id] = nil
+                refusedAccess.remove(provider.id)
+                needsRenewal.remove(provider.id)
+                await provider.accountChanged()
+            }
+        }
+        return identity
+    }
+
+    /// The login the figures are held under: what is read now, unless that is
+    /// nothing, or less than was known, which is never taken for a change.
+    private static func identity(of provider: UsageProvider, known: String?) -> String? {
+        guard let read = provider.accountIdentity(),
+              !(known.map { AccountIdentity.lostPart(read, from: $0) } ?? false) else { return known }
+        return read
+    }
+
     private func acceptsResult(from provider: UsageProvider, generation: Int) -> Bool {
         !Task.isCancelled && !disconnected.contains(provider.id)
             && generations[provider.id, default: 0] == generation
@@ -978,6 +1039,12 @@ final class UsageStore: ObservableObject {
         }
 
         let status = Self.status(for: error)
+        // Outlives the failures that follow it: only a good reading ends it.
+        if case .signedOutByOwner = status {
+            signedOutByOwner[provider.id] = (pollingNow(), provider.credentialStamp())
+        } else if case .needsAuth = status {
+            signedOutByOwner[provider.id] = nil
+        }
 
         // Remembered apart from the snapshot on purpose. The snapshot answers
         // "how good are the numbers I am showing", and for a refusal the honest
@@ -1014,6 +1081,7 @@ final class UsageStore: ObservableObject {
         // window it gets marked, and the ring dims.
         let age = Date().timeIntervalSince(previous.fetchedAt)
         var snapshot = previous.snapshot
+        snapshot.ownerSignedOut = signedOutByOwner[provider.id] != nil
         snapshot.status = age > staleAfter ? .stale(since: previous.fetchedAt) : previous.snapshot.status
         // A quota that is effectively exhausted (about 1% left or less) and is
         // now being rejected has, in practice, hit zero: the last successful

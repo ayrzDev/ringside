@@ -156,6 +156,14 @@ struct NotchRootView: View {
                             withAnimation(.easeOut(duration: 0.18)) {
                                 model.activeResetAlert = nil
                             }
+                        },
+                        onOpen: model.openTarget(of: resetEvent).map { id in
+                            {
+                                model.onOpenSuggested?(id)
+                                withAnimation(.easeOut(duration: 0.18)) {
+                                    model.activeResetAlert = nil
+                                }
+                            }
                         }
                     )
                     .position(resetCardCentre(place, index: index))
@@ -179,7 +187,9 @@ struct NotchRootView: View {
                         onFocusSession: model.onFocusSession,
                         groupPlan: model.groupCardPlan(for: snapshot),
                         groupProjects: model.groupProjects(for: snapshot),
-                        onSelectCostRange: model.selectGroupRange
+                        onSelectCostRange: model.selectGroupRange,
+                        openableAccounts: model.openableAccounts,
+                        onOpenAccount: model.onOpenAccount
                     )
                         // Deliberately *no* `.id` here: the card is one object
                         // that travels and resizes between cells, which reads
@@ -742,6 +752,7 @@ struct NotchRootView: View {
             sessionCap: model.sessionCap,
             statusMessage: snapshot.statusMessage,
             blockMessage: snapshot.block?.summary(now: model.now),
+            signedOutNote: snapshot.signedOutNote,
             hasTokenUsage: snapshot.tokenUsage != nil,
             hasPlan: snapshot.plan != nil,
             hasResetCredits: snapshot.hasAvailableResetCredits,

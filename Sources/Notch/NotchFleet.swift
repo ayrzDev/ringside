@@ -118,6 +118,15 @@ final class NotchFleet {
         }
     }
 
+    var openableAccounts: Set<String> = [] {
+        didSet { for model in models { model.openableAccounts = openableAccounts } }
+    }
+    var onOpenAccount: ((String) -> Void)? {
+        didSet { for model in models { model.onOpenAccount = onOpenAccount } }
+    }
+    var onOpenSuggested: ((String) -> Void)? {
+        didSet { for model in models { model.onOpenSuggested = onOpenSuggested } }
+    }
     /// Also given to `menuModel`, which has no controller to copy it from:
     /// the Detail panel draws the same session rows the notch does, and a row
     /// that takes you to its terminal in one place must do it in both.
@@ -604,6 +613,9 @@ final class NotchFleet {
         controller.onOpenSettings = onOpenSettings
         controller.model.onOpenSettings = onOpenSettings
         controller.model.onFocusSession = onFocusSession
+        controller.model.openableAccounts = openableAccounts
+        controller.model.onOpenAccount = onOpenAccount
+        controller.model.onOpenSuggested = onOpenSuggested
         controller.model.onUpdateChoice = { [weak self] in self?.onUpdateChoice?($0) }
         controller.apply(updatePrompt: updatePrompt)
         controller.model.updatePending = updatePending

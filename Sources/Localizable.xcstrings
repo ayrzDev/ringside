@@ -87360,6 +87360,105 @@
           }
         }
       }
+    },
+    "%@: switch account": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: Hesap değiştirin"
+          }
+        }
+      }
+    },
+    "%@ has room (%lld%% used)": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hesabında yer var (%%%2$lld kullanıldı)"
+          }
+        }
+      }
+    },
+    "%@ is at %lld%%. %@ has room (%lld%% used).": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %%%2$lld düzeyinde. %3$@ hesabında yer var (%%%4$lld kullanıldı)."
+          }
+        }
+      }
+    },
+    "Open with this account": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu hesapla aç"
+          }
+        }
+      }
+    },
+    "Suggest another account": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başka hesap öner"
+          }
+        }
+      }
+    },
+    "When an account is nearly used up and another one of the same provider has room.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir hesap tükenmek üzereyken aynı sağlayıcının başka bir hesabında yer olduğunda bildirir."
+          }
+        }
+      }
+    },
+    "Reset · not updated yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sıfırlandı · henüz güncellenmedi"
+          }
+        }
+      }
+    },
+    "Reset": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sıfırlandı"
+          }
+        }
+      }
+    },
+    "Same account as %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ile aynı hesap"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

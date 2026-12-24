@@ -444,6 +444,7 @@ enum NotchLayout {
                            sessionCap: Int = defaultSessionCap,
                            statusMessage: String? = nil,
                            blockMessage: String? = nil,
+                           signedOutNote: String? = nil,
                            hasTokenUsage: Bool = false,
                            hasPlan: Bool = false,
                            hasResetCredits: Bool = false,
@@ -463,6 +464,9 @@ enum NotchLayout {
         // is the reading that stops you working, so it leads.
         if let blockMessage {
             height += headerToBlock + bodyTextHeight(blockMessage, scale: typographyScale)
+        }
+        if let signedOutNote {
+            height += headerToBlock + bodyTextHeight(signedOutNote, scale: typographyScale)
         }
 
         if let localModelName {
@@ -552,6 +556,8 @@ enum NotchLayout {
     /// the headline, where there is none) and the week. No bar without a
     /// denominator, the rule every card follows.
     static func accountWindows(_ snapshot: ProviderSnapshot) -> [LimitWindow] {
+        // The figures are the other row's.
+        if snapshot.sameAccountAs != nil { return [] }
         var windows: [LimitWindow] = []
         for window in [snapshot.fiveHourWindow ?? snapshot.headline, snapshot.weeklyLimitWindow] {
             guard let window, window.usedFraction != nil,
@@ -565,8 +571,10 @@ enum NotchLayout {
     /// An account signed out or refused may still hold its last figures, which
     /// silences `statusMessage`, so it is asked as though it held none.
     static func accountNote(_ snapshot: ProviderSnapshot) -> String? {
+        if snapshot.ownerSignedOut { return L10n.t("Signed out — sign in again in Settings") }
         switch snapshot.status {
         case .ok, .stale:
+            if let other = snapshot.sameAccountAs { return L10n.t("Same account as \(other)") }
             return snapshot.statusMessage
         // Short, because the single card's sentences run to several lines
         // and there is a row here per account.

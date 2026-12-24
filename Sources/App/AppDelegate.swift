@@ -41,6 +41,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var thresholdNotifier: ThresholdNotifier?
     private var resetWatcher: UsageResetWatcher?
     private var limitWatcher: UsageLimitWatcher?
+    private var accountLauncher: AccountLauncher?
+    private var switchAdvisor = SwitchAdvisor(
+        sent: UserDefaults.standard.dictionary(forKey: AppDelegate.switchSentKey) as? [String: Double] ?? [:])
+    private static let switchSentKey = "switchSuggestionsSent"
+    /// Alerts raised by one publication, held so a suggestion can take their place.
+    private var pendingThresholds: [ThresholdAlert] = []
+    private var pendingLimits: [UsageAlertEvent] = []
     private var statusItem: StatusItemController?
     /// Keeps the Claude keychain token from ageing out on a Mac where the CLI
     /// is never run by hand. See `ClaudeTokenRefresher`.
@@ -143,19 +150,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var manualProvider: ManualProvider?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Set here, not in the Info.plist: this call is applied at launch and
-        // overrides `LSUIElement` either way. Removing the plist key alone left
-        // the app registered as a UIElement with no Dock tile, which looked
-        // exactly like the icon having failed to install. The user's choice
-        // replaces this a moment later, once preferences exist.
-        NSApp.setActivationPolicy(.regular)
-        guard !isRunningTests else { return }
+        // The policy is set here, not by `LSUIElement` in the Info.plist:
+        // removing the plist key alone left the app registered as a UIElement
+        // with no Dock tile, which looked exactly like the icon having failed
+        // to install. A test host takes no tile: it is not an app to quit.
+        guard !isRunningTests else {
+            NSApp.setActivationPolicy(AppPresence.launchPolicy(stored: nil, isUnderTest: true))
+            return
+        }
         Self.retireOlderInstances()
         ChannelNotifications.installPresenter()
 
         // Before Preferences reads anything, or the first launch flag and
         // every choice would be read from an empty domain.
         Preferences.migrateFromPreviousName()
+        // The stored choice from the start, so no Dock tile flashes past for
+        // someone who chose the menu bar.
+        NSApp.setActivationPolicy(AppPresence.launchPolicy(
+            stored: UserDefaults.standard.string(forKey: Preferences.presenceKey),
+            isUnderTest: false))
         let preferences = Preferences()
         self.preferences = preferences
         claudeProfiles = ClaudeProfile.discover(configuredSlugs: preferences.configuredSlugs(for: .claude))
@@ -1024,7 +1037,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let notifier = ThresholdNotifier(
                 warningThreshold: { [weak preferences] in preferences?.ceilingWarningThreshold ?? 80 },
                 isMuted: { [weak preferences] in preferences?.isMutedAlerts(for: $0) ?? false },
-                deliver: { [weak self] in self?.announceThreshold($0) }
+                deliver: { [weak self] in self?.pendingThresholds.append($0) }
             )
             self.thresholdNotifier = notifier
 
@@ -1042,7 +1055,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 isMuted: { [weak preferences] in preferences?.isMutedAlerts(for: $0) ?? false },
                 deliver: { [weak self] event in
                     MainActor.assumeIsolated {
-                        self?.announceUsageLimit(event: event)
+                        self?.pendingLimits.append(event)
                     }
                 }
             )
@@ -1112,8 +1125,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             store.$snapshots
                 .combineLatest(preferences.$claudeDailyPaceRing)
                 .receive(on: RunLoop.main)
-                .sink { [weak statusItem, weak preferences] snapshots, paced in
-                    let snapshots = DailyPace.apply(to: snapshots, enabled: paced)
+                .sink { [weak self, weak statusItem, weak preferences] published, paced in
+                    let snapshots = DailyPace.apply(to: published, enabled: paced)
                     statusItem?.snapshots = snapshots
                     // The Tasks ring is done ÷ open, not a vendor's quota. A
                     // list emptying or loading is not a limit resetting, and
@@ -1123,6 +1136,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     notifier.observe(watched)
                     resetWatcher.observe(watched)
                     limitWatcher.observe(watched)
+                    MainActor.assumeIsolated {
+                        self?.accountLauncher?.refresh()
+                        // As published: the daily pace ring is no limit.
+                        self?.flushAlerts(published.filter { $0.id != TasksProvider.providerID })
+                    }
                     for snapshot in watched {
                         if let used = snapshot.headline?.used, used > 0 {
                             preferences?.recordPeakUsage(providerID: snapshot.id, used: used)
@@ -1130,6 +1148,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     }
                 }
                 .store(in: &cancellables)
+            let launcher = AccountLauncher(slugs: { [weak preferences] in
+                (preferences?.configuredSlugs(for: .claude) ?? [], preferences?.configuredSlugs(for: .codex) ?? [])
+            })
+            launcher.onChange = { [weak fleet] in fleet?.openableAccounts = $0 }
+            fleet.onOpenAccount = { [weak launcher] in launcher?.open($0) }
+            // A notice can be clicked long after it was true.
+            let openSuggested: (String) -> Void = { [weak launcher, weak store, weak fleet] id in
+                MainActor.assumeIsolated {
+                    if AccountOpening.isStillGood(id, in: store?.snapshots ?? []) {
+                        launcher?.open(id)
+                    } else {
+                        fleet?.peek(for: 5, focusing: nil)
+                    }
+                }
+            }
+            fleet.onOpenSuggested = openSuggested
+            ChannelNotifications.onOpenAccount = openSuggested
+            self.accountLauncher = launcher
+            // Under test nothing looks for CLIs.
+            if !Runtime.isUnderTest { launcher.refresh() }
             store.start()
             fleet.onRefresh = { [weak store] in store?.refreshNow(freshness: .fromSource) }
             fleet.onLook = { [weak store] in store?.refreshBecauseSomeoneIsLooking() }
@@ -1199,6 +1237,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let activity = ActivityCoordinator(monitors: monitors) { [weak self, weak fleet] id, sessions in
             guard let fleet else { return }
             fleet.setSessions(providerID: id, sessions: sessions)
+            self?.accountLauncher?.observe(providerID: id, sessions: sessions)
             self?.statusItem?.setActivity(providerID: id, sessions: sessions)
             self?.announceCompletions(sessions: fleet.sessions)
             self?.noteWorkState(providerID: id, sessions: sessions)
@@ -1524,6 +1563,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             busyProviderIDs.remove(providerID)
         }
+    }
+
+    /// Sends what one publication raised: a "switch account" suggestion, and
+    /// the threshold and limit alerts it does not already cover.
+    @MainActor
+    private func flushAlerts(_ snapshots: [ProviderSnapshot]) {
+        let thresholds = pendingThresholds, limits = pendingLimits
+        pendingThresholds = []
+        pendingLimits = []
+        guard let preferences else { return }
+        let sessions = notchFleet?.sessions ?? [:]
+        let sent = switchAdvisor.sent
+        let suggestions = switchAdvisor.observe(
+            snapshots,
+            busy: Set(sessions.filter { !$0.value.isEmpty }.keys),
+            names: accountNames(for: snapshots),
+            enabled: preferences.suggestsOtherAccount,
+            isMuted: { preferences.isMutedAlerts(for: $0) })
+        if switchAdvisor.sent != sent {
+            UserDefaults.standard.set(switchAdvisor.sent, forKey: Self.switchSentKey)
+        }
+        for alert in thresholds where !SwitchAdvisor.covers(suggestions, providerID: alert.providerID,
+                                                            windowLabel: alert.windowLabel) {
+            announceThreshold(alert)
+        }
+        for event in limits where !SwitchAdvisor.covers(suggestions, providerID: event.providerID,
+                                                        windowLabel: event.windowLabel) {
+            announceUsageLimit(event: event)
+        }
+        suggestions.forEach(announceSwitch)
+    }
+
+    @MainActor
+    private func announceSwitch(_ suggestion: SwitchSuggestion) {
+        guard let preferences, let fleet = notchFleet else { return }
+        if preferences.limitReachedSound {
+            SessionChime.play(preferences.limitReachedSoundName)
+        }
+        let opens = fleet.openableAccounts.contains(suggestion.toID) ? suggestion.toID : nil
+        if preferences.notificationChannel == .notch {
+            var notice = UsageResetEvent(providerID: suggestion.fromID, providerName: suggestion.familyTitle,
+                                         windowLabel: "", glyph: suggestion.glyph,
+                                         previousFraction: 0, currentFraction: 0, resetsAt: nil)
+            notice.noticeTitle = suggestion.title
+            notice.noticeSubtitle = suggestion.state
+            notice.noticeStatus = suggestion.room
+            notice.opensAccount = opens
+            if fleet.showResetAlert(notice, duration: 8.0) { return }
+        }
+        ChannelNotifications.switchAccount(suggestion, opens: opens)
     }
 
     /// A crossing is a banner on the Mac channel, as it always was; on the

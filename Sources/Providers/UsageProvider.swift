@@ -93,6 +93,17 @@ protocol UsageProvider {
     /// and no prompt appears. A requirement, not an extension member, for the
     /// reason spelled out above `account()`.
     func forgetCachedCredential()
+
+    /// When the credential behind this provider was last written, where that
+    /// can be asked without reading it. A change ends a signed-out rest.
+    nonisolated func credentialStamp() -> Date?
+
+    /// Which login this provider reads now, where that can be told without a
+    /// prompt. Nil when it cannot, which is never taken for a change.
+    nonisolated func accountIdentity() -> String?
+
+    /// The login changed: drop everything held for the previous one.
+    func accountChanged() async
     /// Whether this provider should keep a cell or placeholder in the notch when
     /// its account or daemon is unavailable. Most providers default to `true`
     /// so users see sign-in guidance; local daemon providers return `false`
@@ -169,4 +180,10 @@ enum UsageProviderError: Error {
     /// Cursor's free plan reports an included limit of zero. Not an error, and
     /// it must not be shown as one.
     case nothingMetered(String)
+}
+
+extension UsageProvider {
+    nonisolated func credentialStamp() -> Date? { nil }
+    nonisolated func accountIdentity() -> String? { nil }
+    func accountChanged() async {}
 }

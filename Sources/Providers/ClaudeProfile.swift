@@ -313,6 +313,8 @@ struct ClaudeProfile: Equatable, Hashable {
         let oauthAccount: Account?
     }
 
+    private static let accountFiles = FileParseCache<AccountFile.Account>()
+
     /// Claude Code's record of who is signed in for this profile, or nil.
     ///
     /// Readable without a keychain prompt, which is the whole point of asking
@@ -321,7 +323,10 @@ struct ClaudeProfile: Equatable, Hashable {
     /// Decoded at most once per version of the file — see `AccountFileCache`,
     /// which is where the reason this matters lives.
     private func account() -> AccountFile.Account? {
-        AccountFileCache.shared.account(at: accountFileURL)
+        Self.accountFiles.value(at: accountFileURL) { url in
+            guard let data = try? Data(contentsOf: url) else { return nil }
+            return (try? JSONDecoder().decode(AccountFile.self, from: data))?.oauthAccount
+        }
     }
 
     /// Who is signed in, read from that file.
@@ -376,6 +381,12 @@ struct ClaudeProfile: Equatable, Hashable {
         return uuid
     }
 
+    /// The login, from one reading of the file: two could straddle a rewrite.
+    func accountIdentity() -> String? {
+        guard let account = account(), let uuid = account.accountUuid, !uuid.isEmpty else { return nil }
+        return AccountIdentity.make([uuid, account.organizationUuid])
+    }
+
     /// Every keychain service a profile's token might be filed under, in the
     /// order to prefer them — newest wins across the lot at read time.
     ///
@@ -419,6 +430,12 @@ struct ClaudeProfile: Equatable, Hashable {
         slug == nil ? "Claude Code" : "Claude Code in \(displayPath)"
     }
 
+    /// The command that opens Claude Code as this profile.
+    var launchCommand: String {
+        slug == nil ? "claude"
+            : "CLAUDE_CONFIG_DIR=\(TerminalCommand.shellQuoted(configDirectory.path)) claude"
+    }
+
     /// The command that signs this profile in.
     ///
     /// Quoted, because this is *run* and not merely printed. It was written
@@ -434,59 +451,39 @@ struct ClaudeProfile: Equatable, Hashable {
     /// CLI to a directory named `~`.
     var signInCommand: String {
         guard slug != nil else { return "claude" }
-        let path = "'" + configDirectory.path.replacingOccurrences(of: "'", with: "'\"'\"'") + "'"
+        let path = "'" + configDirectory.path.replacingOccurrences(of: "'", with: "'\"'\"'", options: .literal) + "'"
         return "CLAUDE_CONFIG_DIR=\(path) claude"
     }
 }
 
-/// One decode of a profile's `.claude.json`, held until the file changes.
+/// One parse of a file, held until the file changes.
 ///
-/// Worth a type of its own because that file is not a small one. Claude Code
-/// keeps per-project prompt history in it, so on a machine with a long history
-/// it runs to tens or hundreds of megabytes — and `ClaudeProfile.account()` is
-/// on the polling path: `ClaudeOAuthProvider.desktopReading()` asks for the
-/// organization on every refresh, which is every sixty seconds for as long as
-/// any session is busy, once per profile. Reading and decoding the whole
-/// document each time to pull two strings out of it is the kind of cost that
-/// does not show up on the machine it was written on and pins a core on a
-/// machine with real history behind it.
+/// Worth a type of its own because `.claude.json` is not a small file. Claude
+/// Code keeps per-project prompt history in it, so on a machine with a long
+/// history it runs to tens or hundreds of megabytes — and it is read on the
+/// polling path, once per profile and on the main actor.
 ///
-/// The gate is the one the rest of the app already uses: modification date and
-/// size, exactly as `ClaudeTranscriptReader` gates a transcript tail, resting on
-/// the same fact `CredentialCache` states outright — re-reading an unchanged
-/// item cannot produce a different answer. So nothing here decides when an
-/// answer is *too old*, and no caller has to trust a held copy: a file that has
-/// been rewritten is read again on the very next call, which is what keeps
-/// switching account in Claude Code visible as quickly as it was before.
-///
-/// Both halves of the stamp, because a rewrite inside the same second happens —
-/// and `.claude.json` is rewritten by a process that has no idea anyone is
-/// watching it.
-private final class AccountFileCache: @unchecked Sendable {
-    static let shared = AccountFileCache()
-
+/// The gate is modification date and size, as `ClaudeTranscriptReader` gates a
+/// transcript tail: re-reading an unchanged item cannot give another answer,
+/// and a rewritten one is read on the very next call, which keeps a switch of
+/// account visible at once. Both halves, because a rewrite inside the same
+/// second happens.
+final class FileParseCache<Value>: @unchecked Sendable {
     private struct Entry {
         let modified: Date
         let size: UInt64
-        let account: ClaudeProfile.AccountFile.Account?
+        let value: Value?
     }
 
     private let lock = NSLock()
     private var entries: [String: Entry] = [:]
 
-    /// The account recorded in one `.claude.json`, or nil for every way that can
-    /// fail: no file, no permission, not JSON, or no `oauthAccount` in it.
-    ///
-    /// A nil is cached too, and deliberately. Failing to find an account is the
-    /// case that costs a full decode to learn nothing, and nothing about it can
+    /// A nil is cached too: it costs a full parse to learn nothing, and cannot
     /// change until the file does.
-    func account(at url: URL,
-                 fileManager: FileManager = .default) -> ClaudeProfile.AccountFile.Account? {
-        guard let attributes = try? fileManager.attributesOfItem(atPath: url.path),
+    func value(at url: URL, parse: (URL) -> Value?) -> Value? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
               let modified = attributes[.modificationDate] as? Date
         else {
-            // No file at all: signed out, or never signed in. Forget whatever
-            // was held rather than going on answering from a file that is gone.
             lock.lock()
             entries.removeValue(forKey: url.path)
             lock.unlock()
@@ -497,28 +494,15 @@ private final class AccountFileCache: @unchecked Sendable {
         lock.lock()
         let held = entries[url.path]
         lock.unlock()
-        if let held, held.modified == modified, held.size == size { return held.account }
+        if let held, held.modified == modified, held.size == size { return held.value }
 
-        // Decoded outside the lock. It is the slow call in here, and holding the
-        // lock across it would queue every other profile behind whichever one
-        // reached it first — on a machine where the decode is slow enough to
-        // matter, which is the only machine this exists for.
-        let account = Self.decode(url)
-
+        // Parsed outside the lock, so one slow file does not queue the others.
+        // Two threads can finish out of order; the stamps then differ and the
+        // next call parses again.
+        let value = parse(url)
         lock.lock()
-        // Two threads that stamped different versions can finish in either
-        // order, so the entry can end up holding an older decode under a newer
-        // stamp. Self-correcting: the stamps no longer match, and the next call
-        // reads the file again.
-        entries[url.path] = Entry(modified: modified, size: size, account: account)
+        entries[url.path] = Entry(modified: modified, size: size, value: value)
         lock.unlock()
-        return account
-    }
-
-    private static func decode(_ url: URL) -> ClaudeProfile.AccountFile.Account? {
-        guard let data = try? Data(contentsOf: url),
-              let config = try? JSONDecoder().decode(ClaudeProfile.AccountFile.self, from: data)
-        else { return nil }
-        return config.oauthAccount
+        return value
     }
 }

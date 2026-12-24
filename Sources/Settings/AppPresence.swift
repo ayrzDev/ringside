@@ -37,6 +37,13 @@ enum AppPresence: String, CaseIterable, Identifiable {
         }
     }
 
+    /// What the app is at launch, from the stored choice. Nothing stored, or
+    /// nothing understood, is the Dock; a test host never is.
+    static func launchPolicy(stored: String?, isUnderTest: Bool) -> NSApplication.ActivationPolicy {
+        guard !isUnderTest else { return .accessory }
+        return (stored.flatMap(AppPresence.init(rawValue:)) ?? .dock).activationPolicy
+    }
+
     /// `.regular` is the only one that gets a Dock tile. Both others are
     /// accessory apps; what separates them is whether a status item is made.
     var activationPolicy: NSApplication.ActivationPolicy {

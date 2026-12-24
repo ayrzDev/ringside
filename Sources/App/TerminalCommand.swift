@@ -32,15 +32,15 @@ enum TerminalCommand {
     /// was "command not found" though the tool is right there.
     static func resolved(command: String) -> String {
         guard let range = programRange(in: command),
-              let path = location(of: String(command[range])) else { return command }
-        var resolved = command
-        resolved.replaceSubrange(range, with: shellQuoted(path))
-        return resolved
+              let path = location(of: String(command.unicodeScalars[range])) else { return command }
+        var resolved = command.unicodeScalars
+        resolved.replaceSubrange(range, with: shellQuoted(path).unicodeScalars)
+        return String(resolved)
     }
 
     /// The first word of a command that is not an environment assignment.
     static func program(in command: String) -> String? {
-        programRange(in: command).map { String(command[$0]) }
+        programRange(in: command).map { String(command.unicodeScalars[$0]) }
     }
 
     /// Where that word sits in the command. Words are split the way the shell
@@ -49,6 +49,7 @@ enum TerminalCommand {
     /// space gave `work'` as the program. Nil when a quote is left open, as
     /// the shell would not run that line either.
     private static func programRange(in command: String) -> Range<String.Index>? {
+        let command = command.unicodeScalars
         var index = command.startIndex
         while index < command.endIndex {
             if command[index] == " " {
@@ -56,7 +57,7 @@ enum TerminalCommand {
                 continue
             }
             let start = index
-            var quote: Character?
+            var quote: Unicode.Scalar?
             while index < command.endIndex, quote != nil || command[index] != " " {
                 let character = command[index]
                 if character == "\\", quote != "'" {
@@ -71,7 +72,7 @@ enum TerminalCommand {
                 index = command.index(after: index)
             }
             guard quote == nil else { return nil }
-            if !command[start..<index].contains("=") { return start..<index }
+            if !command[start..<index].contains("=" as Unicode.Scalar) { return start..<index }
         }
         return nil
     }
@@ -101,9 +102,18 @@ enum TerminalCommand {
         return path
     }
 
+    /// Judged and escaped by code point: a quote with a combining mark after
+    /// it is one `Character`, which is not a quote to Swift and still is one to
+    /// the shell.
     static func shellQuoted(_ path: String) -> String {
-        path.allSatisfy { $0.isLetter || $0.isNumber || "/._-+~".contains($0) }
-            ? path : "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        let plain = !path.isEmpty && !path.hasPrefix("~") && path.unicodeScalars.allSatisfy {
+            switch $0 {
+            case "a"..."z", "A"..."Z", "0"..."9", "/", ".", "_", "-", "+", "~": return true
+            default: return false
+            }
+        }
+        return plain ? path
+            : "'" + path.replacingOccurrences(of: "'", with: "'\\''", options: .literal) + "'"
     }
 
     /// The login shell's own answer, by path.
@@ -132,7 +142,7 @@ enum TerminalCommand {
     /// Run a command in a new window of the first installed terminal.
     @MainActor static func run(_ cmd: String) {
         let choice = installed().first?.bundleID ?? "com.apple.Terminal"
-        let escaped = cmd.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        let escaped = TerminalTabFocus.appleScriptEscaped(cmd)
         let script: String
         switch choice {
         case "com.mitchellh.ghostty":

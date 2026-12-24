@@ -185,8 +185,8 @@ enum TerminalTabFocus {
 
     /// An AppleScript string literal's two dangerous characters, escaped.
     static func appleScriptEscaped(_ value: String) -> String {
-        value.replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
+        value.replacingOccurrences(of: "\\", with: "\\\\", options: .literal)
+            .replacingOccurrences(of: "\"", with: "\\\"", options: .literal)
     }
 
     // MARK: - Running the tools

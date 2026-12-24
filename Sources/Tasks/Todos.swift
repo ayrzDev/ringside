@@ -36,7 +36,8 @@ enum ThingsBridge {
     }
 
     private static func esc(_ s: String) -> String {
-        s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        s.replacingOccurrences(of: "\\", with: "\\\\", options: .literal)
+            .replacingOccurrences(of: "\"", with: "\\\"", options: .literal)
     }
 
     /// Open to-dos of a built-in list ("Today", "Tomorrow", "Anytime"…), an area or a project.

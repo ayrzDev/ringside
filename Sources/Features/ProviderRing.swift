@@ -480,7 +480,7 @@ struct ProviderCell: View {
             // panel's geometry is solved from.
             .overlay(alignment: .bottom) {
                 if let group = snapshot.accountGroup {
-                    AccountCountBadge(available: group.available, total: group.total,
+                    AccountCountBadge(available: group.available, total: group.distinct,
                                       notchScale: notchScale)
                 }
             }
@@ -500,7 +500,7 @@ struct ProviderCell: View {
 
     private var groupText: String {
         guard let group = snapshot.accountGroup else { return "" }
-        return ", " + L10n.t("\(group.available) of \(group.total) available")
+        return ", " + L10n.t("\(group.available) of \(group.distinct) available")
     }
 
     /// What the model is doing, the way the tooltip's header says it.

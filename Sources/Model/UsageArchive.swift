@@ -37,6 +37,18 @@ struct UsageArchive {
         self.defaults = defaults
     }
 
+    // MARK: - Whose reading
+
+    /// The login behind the remembered reading, as `AccountIdentity` hashes it:
+    /// no address and no secret.
+    func loadIdentity(providerID: String) -> String? {
+        defaults.string(forKey: "readingAccount.\(providerID)")
+    }
+
+    func saveIdentity(_ identity: String, providerID: String) {
+        defaults.set(identity, forKey: "readingAccount.\(providerID)")
+    }
+
     // MARK: - Back-off
 
     /// When the endpoint may next be called, remembered across launches.

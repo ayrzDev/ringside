@@ -24,6 +24,7 @@ final class UsageLimitWatcher {
     }
 
     private var states: [String: ProviderLimitState] = [:]
+    private var switches = AccountSwitches()
     private let isMuted: (String) -> Bool
     private let deliver: (UsageAlertEvent) -> Void
     private let now: () -> Date
@@ -57,6 +58,7 @@ final class UsageLimitWatcher {
     private func observe(_ snapshot: ProviderSnapshot) {
         // Same rule as the reset watcher: an archived (stale) reading is not a
         // baseline, so the first live reading after one only records.
+        if switches.changed(snapshot) { states.removeValue(forKey: snapshot.id) }
         guard !snapshot.status.isStale else {
             states.removeValue(forKey: snapshot.id)
             return

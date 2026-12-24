@@ -1792,6 +1792,14 @@ final class AuthorCreditTests: XCTestCase {
 /// a Dock tile, and only one makes a menu bar item — get either mapping wrong
 /// and the app is either unreachable or in two places at once.
 final class AppPresenceTests: XCTestCase {
+    func testTheLaunchPolicy() {
+        XCTAssertEqual(AppPresence.launchPolicy(stored: nil, isUnderTest: false), .regular)
+        XCTAssertEqual(AppPresence.launchPolicy(stored: "skywriting", isUnderTest: false), .regular)
+        XCTAssertEqual(AppPresence.launchPolicy(stored: "menuBar", isUnderTest: false), .accessory)
+        XCTAssertEqual(AppPresence.launchPolicy(stored: "hidden", isUnderTest: false), .accessory)
+        XCTAssertEqual(AppPresence.launchPolicy(stored: "dock", isUnderTest: true), .accessory)
+    }
+
     func testOnlyTheDockOptionIsARegularApp() {
         XCTAssertEqual(AppPresence.dock.activationPolicy, .regular)
         XCTAssertEqual(AppPresence.menuBar.activationPolicy, .accessory)

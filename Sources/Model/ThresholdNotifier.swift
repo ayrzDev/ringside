@@ -26,6 +26,7 @@ struct ThresholdAlert: Equatable {
 @MainActor
 final class ThresholdNotifier {
     private var crossed: [String: Int] = [:]
+    private var switches = AccountSwitches()
     private let warningThreshold: () -> Int
     private let isMuted: (String) -> Bool
     private let deliver: (ThresholdAlert) -> Void
@@ -50,6 +51,7 @@ final class ThresholdNotifier {
         // live fetch follows seconds later; measured against the archive it
         // read as a crossing, and rang on every start. Forgetting the provider
         // here makes that first live reading the one that only records.
+        if switches.changed(snapshot) { crossed.removeValue(forKey: snapshot.id) }
         guard !snapshot.status.isStale else {
             crossed.removeValue(forKey: snapshot.id)
             return

@@ -33,6 +33,8 @@ struct AgentSession: Identifiable, Equatable {
     /// rather than from a process, and a nil here costs nothing but the ability
     /// to jump to that session.
     let processID: pid_t?
+    /// The directory it works in, when the tool says.
+    let folder: String?
 
     /// Written out rather than synthesised so `processID` can default to nil:
     /// four of the five monitors have no pid to give, and a memberwise
@@ -44,7 +46,8 @@ struct AgentSession: Identifiable, Equatable {
         state: State,
         waitingFor: String?,
         since: Date,
-        processID: pid_t? = nil
+        processID: pid_t? = nil,
+        folder: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -53,11 +56,13 @@ struct AgentSession: Identifiable, Equatable {
         self.waitingFor = waitingFor
         self.since = since
         self.processID = processID
+        self.folder = folder
     }
 
     /// The same session under a better name than the one it was found with.
     func named(_ name: String) -> AgentSession {
         AgentSession(id: id, name: name, detail: detail, state: state,
-                     waitingFor: waitingFor, since: since, processID: processID)
+                     waitingFor: waitingFor, since: since, processID: processID,
+                     folder: folder)
     }
 }

@@ -110,6 +110,11 @@ final class NotchViewModel: ObservableObject {
     /// Active usage reset notification event to present beside the notch.
     @Published var activeResetAlert: UsageResetEvent?
 
+    /// The account a click on this alert's card opens, where it can be.
+    func openTarget(of event: UsageResetEvent) -> String? {
+        event.opensAccount.flatMap { openableAccounts.contains($0) ? $0 : nil }
+    }
+
     func resetAlertIndex(for event: UsageResetEvent) -> Int? {
         snapshots.firstIndex {
             $0.id == event.providerID || $0.accountGroup?.contains(event.providerID) == true
@@ -214,6 +219,11 @@ final class NotchViewModel: ObservableObject {
     /// A tap on a session row in the tooltip: jump to the terminal tab the
     /// session runs in. Takes the session's pid; wired to `SessionFocus`.
     var onFocusSession: ((pid_t) -> Void)?
+    /// The accounts a grouped card can open — see `AccountLauncher`.
+    @Published var openableAccounts: Set<String> = []
+    var onOpenAccount: ((String) -> Void)?
+    /// A click on a "switch account" card, which is checked again first.
+    var onOpenSuggested: ((String) -> Void)?
     /// Which screen edge the notch is welded to. Everything geometric reads
     /// this through `placement` rather than assuming an axis.
     @Published var edge: NotchEdge = .right
@@ -1511,6 +1521,7 @@ final class NotchViewModel: ObservableObject {
                 sessionCap: sessionCap,
                 statusMessage: snapshot.statusMessage,
                 blockMessage: snapshot.block?.summary(now: now),
+                signedOutNote: snapshot.signedOutNote,
                 hasTokenUsage: snapshot.tokenUsage != nil,
                 hasPlan: snapshot.plan != nil,
                 hasResetCredits: snapshot.hasAvailableResetCredits,

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// How much to trust a provider's numbers. The UI never presents a derived or
@@ -411,6 +412,16 @@ struct ProviderSnapshot: Identifiable, Equatable {
 
     /// Locally sampled cumulative token usage for a custom endpoint.
     var customUsageHistory: [CustomEndpointUsageDay]? = nil
+    /// The owning app emptied its credential and these figures are the last
+    /// ones read before that. Set by the store on a failed read, gone with the
+    /// next good one; never archived.
+    var ownerSignedOut = false
+    /// Which login the figures belong to, where that can be told without
+    /// reading a secret. A change means they are somebody else's.
+    var accountIdentity: String? = nil
+    /// Set on a grouped card's row that is signed in to the same account as
+    /// an earlier one: what that one is called.
+    var sameAccountAs: String? = nil
 
     /// The number on the cell: the provider's declared primary window — for
     /// Claude, the current session.
@@ -657,6 +668,18 @@ struct ProviderSnapshot: Identifiable, Equatable {
         }
     }
 
+    private var signedOutByOwnerMessage: String {
+        L10n.t("Claude Code emptied this profile's saved login — it does that to every profile at once after it updates itself. Sign in again to \(displayName) to read your usage.", locale: L10n.locale)
+    }
+
+    /// Said above figures that are kept although the login is gone.
+    var signedOutNote: String? {
+        ownerSignedOut && hasReading ? signedOutByOwnerMessage : nil
+    }
+
+    /// Whether the figures may describe a time that has passed.
+    var isOutOfDate: Bool { status.isStale || ownerSignedOut }
+
     /// What the tooltip says instead of limit rows when there is nothing to show.
     var statusMessage: String? {
         if let customStatusMessage { return customStatusMessage }
@@ -675,7 +698,7 @@ struct ProviderSnapshot: Identifiable, Equatable {
         case .signedOutByOwner:
             // Names the cause, because "sign in again" on its own invites the
             // reasonable conclusion that this app lost the login.
-            return L10n.t("Claude Code emptied this profile's saved login — it does that to every profile at once after it updates itself. Sign in again to \(displayName) to read your usage.", locale: locale)
+            return signedOutByOwnerMessage
         case .accessDenied:
             // Says what happened and what fixes it. "Sign in to Claude Code"
             // would send someone who *is* signed in to fix the wrong thing.
@@ -686,6 +709,40 @@ struct ProviderSnapshot: Identifiable, Equatable {
         case .unsupported(let why): return why
         case .error(let why): return L10n.t("Couldn't read usage — \(why)", locale: locale)
         case .stale, .ok:     return L10n.t("Waiting for the first reading…", locale: locale)
+        }
+    }
+}
+
+/// Notices that a provider's figures now belong to another login.
+struct AccountSwitches {
+    private var seen: [String: String] = [:]
+
+    mutating func changed(_ snapshot: ProviderSnapshot) -> Bool {
+        guard let identity = snapshot.accountIdentity else { return false }
+        defer { seen[snapshot.id] = identity }
+        return seen[snapshot.id].map { $0 != identity } ?? false
+    }
+}
+
+/// What tells one login from another. Hashed part by part, so nothing kept on
+/// disk holds an address, and a part that could not be read can still be seen
+/// to be missing.
+enum AccountIdentity {
+    static func make(_ parts: [String?]) -> String {
+        parts.map { $0.map { $0.isEmpty ? "" : hash($0) } ?? "" }.joined(separator: "|")
+    }
+
+    static func hash(_ text: String) -> String {
+        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Whether `read` lacks something `known` had: a file caught half written,
+    /// which is no evidence of another account.
+    static func lostPart(_ read: String, from known: String) -> Bool {
+        let now = read.split(separator: "|", omittingEmptySubsequences: false)
+        let before = known.split(separator: "|", omittingEmptySubsequences: false)
+        return before.enumerated().contains { index, part in
+            !part.isEmpty && (index >= now.count || now[index].isEmpty)
         }
     }
 }

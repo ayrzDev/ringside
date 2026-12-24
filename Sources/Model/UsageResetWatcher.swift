@@ -23,6 +23,8 @@ struct UsageAlertEvent: Equatable {
     var noticeTitle: String? = nil
     var noticeSubtitle: String? = nil
     var noticeStatus: String? = nil
+    /// The account a click on the card opens, for a notice that suggests one.
+    var opensAccount: String? = nil
 
     init(
         kind: UsageAlertKind = .reset,
@@ -59,6 +61,7 @@ final class UsageResetWatcher {
     }
 
     private var states: [String: TrackedState] = [:]
+    private var switches = AccountSwitches()
     private let isMuted: (String) -> Bool
     private let deliver: (UsageResetEvent) -> Void
     private let now: () -> Date
@@ -86,6 +89,7 @@ final class UsageResetWatcher {
         // which read as a reset. That was "Claude has reset" two seconds
         // after every start. Forgetting the provider here makes the first
         // live reading the one that only records.
+        if switches.changed(snapshot) { states.removeValue(forKey: snapshot.id) }
         guard !snapshot.status.isStale else {
             states.removeValue(forKey: snapshot.id)
             return
