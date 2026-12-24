@@ -9,6 +9,10 @@ struct AccountGroup: Equatable {
         let snapshot: ProviderSnapshot
         /// What the card calls it.
         let name: String
+        /// When a spent account opens again; nil while it can be used. Such an
+        /// account takes one line on the card. Decided here and not by the
+        /// card, so its height and its drawing cannot disagree as time passes.
+        var spentUntil: Date?
 
         var id: String { snapshot.id }
     }
@@ -130,7 +134,9 @@ enum AccountGrouping {
             cell.customUsageHistory = nil
             cell.accountGroup = AccountGroup(
                 title: family.title,
-                accounts: zip(listed, names).map { AccountGroup.Account(snapshot: $0, name: $1) },
+                accounts: zip(listed, names).map {
+                    AccountGroup.Account(snapshot: $0, name: $1, spentUntil: spentUntil($0, now: now))
+                },
                 available: listed.filter { $0.sameAccountAs == nil && isUsable($0, now: now) }.count,
                 usage: GroupUsage.usage(of: ranked, now: now))
             return cell
@@ -216,6 +222,14 @@ enum AccountGrouping {
         let headline = isHeadlineSpent(snapshot, now: now) ? snapshot.headline?.resetsAt : nil
         let weekly = isWeekSpent(snapshot, now: now) ? snapshot.weeklyLimitWindow?.resetsAt : nil
         return [headline, weekly].compactMap { $0 }.max()
+    }
+
+    /// Nil too for a block that names no time: its reason is then all there is
+    /// to say, and one line would drop it.
+    private static func spentUntil(_ snapshot: ProviderSnapshot, now: Date) -> Date? {
+        guard snapshot.sameAccountAs == nil, isReadable(snapshot),
+              !isUsable(snapshot, now: now) else { return nil }
+        return opensAt(snapshot, now: now)
     }
 
     /// What a grouped card calls each account: the chosen nickname, else an

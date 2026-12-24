@@ -608,9 +608,12 @@ enum NotchLayout {
         return blocked + accountRowGap + bodyTextHeight(message, scale: typographyScale)
     }
 
-    static func accountBlockHeight(_ snapshot: ProviderSnapshot,
+    static func accountBlockHeight(_ account: AccountGroup.Account,
                                    typographyScale: CGFloat = 1) -> CGFloat {
         let line = cardBodyLineHeight(scale: typographyScale)
+        // Its name and when it opens again.
+        if account.spentUntil != nil { return line }
+        let snapshot = account.snapshot
         // A window is a line — label, percentage, reset — over a thin bar.
         return line + accountNoteHeight(snapshot, typographyScale: typographyScale)
             + CGFloat(accountWindows(snapshot).count) * (line + barHeight + 2 * accountRowGap)
@@ -674,7 +677,7 @@ enum NotchLayout {
         var height = groupCardChrome(sessionCount: sessionCount, sessionCap: sessionCap,
                                      typographyScale: typographyScale)
         height += listed.reduce(0) {
-            $0 + accountBlockHeight($1.snapshot, typographyScale: typographyScale)
+            $0 + accountBlockHeight($1, typographyScale: typographyScale)
         }
         height += CGFloat(max(0, listed.count - 1)) * accountDividerHeight
         if group.total > listed.count {
@@ -711,7 +714,7 @@ enum NotchLayout {
                                    typographyScale: typographyScale)
         var fits = 1
         for (index, account) in group.accounts.enumerated() {
-            used += accountBlockHeight(account.snapshot, typographyScale: typographyScale)
+            used += accountBlockHeight(account, typographyScale: typographyScale)
                 + (index == 0 ? 0 : accountDividerHeight)
             // Past the budget even without the "more" line: nothing further fits.
             if used > cardBudget { break }

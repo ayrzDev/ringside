@@ -268,6 +268,35 @@ final class AccountGroupingTests: XCTestCase {
         }
     }
 
+    func testASpentAccountTakesOneLineUntilItOpensAgain() throws {
+        var paused = account("codex-e")
+        paused.block = UsageBlock(reason: "Paused", resetsAt: nil)
+        let group = try XCTUnwrap(collapse([
+            account("codex"),
+            account("codex-b", session: 1),
+            account("codex-c", session: 1, week: 1),
+            account("codex-d", status: .needsAuth),
+            paused,
+            account("codex-f", session: 1, status: .stale(since: now), sessionResets: -60)
+        ]).first?.accountGroup)
+        let until = Dictionary(uniqueKeysWithValues: group.accounts.map { ($0.id, $0.spentUntil) })
+        XCTAssertEqual(until["codex-b"], now.addingTimeInterval(3600))
+        // Both have to reset, so it opens with the later one.
+        XCTAssertEqual(until["codex-c"], now.addingTimeInterval(86_400))
+        // Usable, signed out, blocked without a time, already reset: in full.
+        for id in ["codex", "codex-d", "codex-e", "codex-f"] {
+            XCTAssertEqual(until[id], .some(nil), id)
+        }
+        for account in group.accounts {
+            let height = NotchLayout.accountBlockHeight(account)
+            if account.spentUntil != nil {
+                XCTAssertEqual(height, NotchLayout.cardBodyLineHeight, account.id)
+            } else {
+                XCTAssertGreaterThan(height, NotchLayout.cardBodyLineHeight, account.id)
+            }
+        }
+    }
+
     func testTwelveAccountsAreCutToWhatTheScreenHolds() throws {
         let model = model(accounts: 12, screen: CGSize(width: 1440, height: 900))
         let cell = try XCTUnwrap(model.snapshots.first)

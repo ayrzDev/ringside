@@ -1370,6 +1370,16 @@ private struct AccountBlock: View {
         return ElapsedCopy.ago(since: since, now: now)
     }
 
+    /// A spent account's one line: when it opens again, as briefly as the
+    /// reset format allows, because it shares the line with the name.
+    private func spentNote(until: Date) -> String {
+        let seconds = until.timeIntervalSince(now)
+        guard seconds > 0 else { return ResetCopy.text(for: until, now: now) }
+        let brief = resetTimeFormat == .remaining || seconds < 3600
+            ? ResetCopy.countdown(to: until, now: now) : nil
+        return L10n.t("Spent · \(brief ?? ResetCopy.absoluteStamp(for: until, now: now))")
+    }
+
     var body: some View {
         let line = NotchLayout.cardBodyLineHeight(scale: typographyScale)
         VStack(alignment: .leading, spacing: NotchLayout.accountRowGap) {
@@ -1380,7 +1390,11 @@ private struct AccountBlock: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Spacer(minLength: 0)
-                Text(age).foregroundStyle(secondaryInk).lineLimit(1).fixedSize()
+                if let until = account.spentUntil {
+                    Text(spentNote(until: until)).foregroundStyle(Palette.critical).lineLimit(1).fixedSize()
+                } else {
+                    Text(age).foregroundStyle(secondaryInk).lineLimit(1).fixedSize()
+                }
                 if isLit {
                     Image(systemName: "arrow.up.forward.square")
                         .foregroundStyle(Palette.textPrimary)
@@ -1389,24 +1403,7 @@ private struct AccountBlock: View {
             }
             .frame(height: line)
 
-            if let block = snapshot.block {
-                Text(block.summary(now: now))
-                    .foregroundStyle(Palette.critical)
-                    .frame(height: NotchLayout.accountBlockLineHeight(block, typographyScale: typographyScale),
-                           alignment: .topLeading)
-            }
-            if let message = NotchLayout.accountNote(snapshot) {
-                Text(message)
-                    .foregroundStyle(secondaryInk)
-                    .frame(height: NotchLayout.bodyTextHeight(message, scale: typographyScale),
-                           alignment: .topLeading)
-            }
-            ForEach(NotchLayout.accountWindows(snapshot)) { window in
-                AccountWindowRow(window: window, isWeekly: window.id == snapshot.weeklyID,
-                                 fidelity: snapshot.fidelity, outOfDate: snapshot.isOutOfDate,
-                                 now: now, resetTimeFormat: resetTimeFormat,
-                                 showsRemaining: showsRemaining)
-            }
+            if account.spentUntil == nil { details }
         }
         .font(Typography.cardBody(scale: typographyScale))
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1419,6 +1416,27 @@ private struct AccountBlock: View {
             }
         }
         .modifier(OpensAccount(name: account.name, onOpen: onOpen, hovered: $hovered))
+    }
+
+    @ViewBuilder private var details: some View {
+        if let block = snapshot.block {
+            Text(block.summary(now: now))
+                .foregroundStyle(Palette.critical)
+                .frame(height: NotchLayout.accountBlockLineHeight(block, typographyScale: typographyScale),
+                       alignment: .topLeading)
+        }
+        if let message = NotchLayout.accountNote(snapshot) {
+            Text(message)
+                .foregroundStyle(secondaryInk)
+                .frame(height: NotchLayout.bodyTextHeight(message, scale: typographyScale),
+                       alignment: .topLeading)
+        }
+        ForEach(NotchLayout.accountWindows(snapshot)) { window in
+            AccountWindowRow(window: window, isWeekly: window.id == snapshot.weeklyID,
+                             fidelity: snapshot.fidelity, outOfDate: snapshot.isOutOfDate,
+                             now: now, resetTimeFormat: resetTimeFormat,
+                             showsRemaining: showsRemaining)
+        }
     }
 }
 

@@ -87459,6 +87459,17 @@
           }
         }
       }
+    },
+    "Spent · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doldu · %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
