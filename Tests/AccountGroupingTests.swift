@@ -264,7 +264,7 @@ final class AccountGroupingTests: XCTestCase {
             let all = NotchLayout.groupCardHeight(group, shown: count, sessionCount: 0,
                                                   sessionCap: 3)
             XCTAssertEqual(all, header + NotchLayout.headerToBlock + CGFloat(count) * block
-                + CGFloat(count - 1) * NotchLayout.blockSpacing, accuracy: 0.01)
+                + CGFloat(count - 1) * (2 * NotchLayout.blockSpacing + NotchLayout.hairline), accuracy: 0.01)
         }
     }
 

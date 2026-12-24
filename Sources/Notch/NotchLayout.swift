@@ -547,6 +547,8 @@ enum NotchLayout {
     // A grouped card: one compact block per account.
 
     static let accountRowGap = Design.px(8)
+    /// Between two accounts: a hairline with the usual gap on either side.
+    static let accountDividerHeight = 2 * blockSpacing + hairline
     /// What to assume before the panel knows which screen it is on.
     static let defaultAccountCap = 4
     /// Kept clear of the screen's ends: the menu bar, and a little air.
@@ -621,7 +623,7 @@ enum NotchLayout {
         height += listed.reduce(0) {
             $0 + accountBlockHeight($1.snapshot, typographyScale: typographyScale)
         }
-        height += CGFloat(max(0, listed.count - 1)) * blockSpacing
+        height += CGFloat(max(0, listed.count - 1)) * accountDividerHeight
         if group.total > listed.count {
             height += blockSpacing + cardBodyLineHeight(scale: typographyScale)
         }
@@ -655,7 +657,7 @@ enum NotchLayout {
         var fits = 1
         for (index, account) in group.accounts.enumerated() {
             used += accountBlockHeight(account.snapshot, typographyScale: typographyScale)
-                + (index == 0 ? 0 : blockSpacing)
+                + (index == 0 ? 0 : accountDividerHeight)
             // Past the budget even without the "more" line: nothing further fits.
             if used > cardBudget { break }
             let count = index + 1

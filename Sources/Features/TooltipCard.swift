@@ -1285,6 +1285,11 @@ private struct AccountGroupContent: View {
 
             VStack(alignment: .leading, spacing: NotchLayout.blockSpacing) {
                 ForEach(listed) { account in
+                    if account.id != listed.first?.id {
+                        Rectangle()
+                            .fill(Palette.ringTrack)
+                            .frame(height: NotchLayout.hairline)
+                    }
                     AccountBlock(account: account, now: now, resetTimeFormat: resetTimeFormat,
                                  showsRemaining: showsRemaining)
                 }
