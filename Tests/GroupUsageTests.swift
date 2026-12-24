@@ -135,9 +135,11 @@ final class GroupUsageTests: XCTestCase {
 
     private func member(_ id: String, folder: String? = nil, perToken: Bool = false,
                         from: Int = 0, range: CostRange = .weekly,
+                        readsQuota: Bool = false, knowsPrice: Bool = false,
                         _ projects: [ProjectWork]?) -> GroupMember {
         GroupMember(id: id, folder: folder ?? "/" + id, billsPerToken: perToken,
-                    work: projects.map { PeriodWork(range: range, from: from, projects: $0) })
+                    work: projects.map { PeriodWork(range: range, from: from, projects: $0,
+                                                    readsQuota: readsQuota, knowsPrice: knowsPrice) })
     }
 
     func testProjectsAreSharesOfTheGroupsTokens() {
@@ -177,6 +179,22 @@ final class GroupUsageTests: XCTestCase {
         XCTAssertEqual(rows.map(\.project), ["z", "x", "y"])
         XCTAssertEqual(rows.map(\.pct), [50, 25, 25])
         XCTAssertEqual(rows.map(\.cost), [1, 7, nil])
+    }
+
+    func testAnIdleAccountDoesNotHideWhatTheOtherSpentInTheirFolder() {
+        let busy = member("a", folder: "/shared", readsQuota: true, knowsPrice: true,
+                          [work("x", 1, 3), work("y", 1, nil)])
+        // Spent nothing: its quota has a price, and none of it went here.
+        let idle = member("b", folder: "/shared", readsQuota: true, knowsPrice: true,
+                          [work("x", 1, nil), work("y", 1, nil)])
+        XCTAssertEqual(GroupUsage.projects([busy, idle]).map(\.cost), [3, nil])
+        // Never read, so nothing is known of it.
+        let unread = member("b", folder: "/shared", [work("x", 1, nil), work("y", 1, nil)])
+        XCTAssertEqual(GroupUsage.projects([busy, unread]).map(\.cost), [3, nil])
+        // Read, but on a plan with no known price: the sum would be a part.
+        let unknown = member("b", folder: "/shared", readsQuota: true,
+                             [work("x", 1, nil), work("y", 1, nil)])
+        XCTAssertEqual(GroupUsage.projects([busy, unknown]).map(\.cost), [nil, nil])
     }
 
     func testMoneyBilledByTheTokenCountsOncePerFolder() {

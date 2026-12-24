@@ -231,7 +231,10 @@ final class CostModel: ObservableObject {
                                         : priced.isEmpty ? nil : 0
                                 })
                 }.sorted { $0.project < $1.project }
-                work = PeriodWork(range: tab, from: from - from % 3600, projects: projects)
+                let readsQuota = account.billing == .subscription && quotaBacked
+                work = PeriodWork(range: tab, from: from - from % 3600, projects: projects,
+                                  readsQuota: readsQuota,
+                                  knowsPrice: readsQuota && (creditPoint ?? monthlyLocal) > 0)
             }
             let done = own.rows.presentable()
             let usage = store.tokenUsage()

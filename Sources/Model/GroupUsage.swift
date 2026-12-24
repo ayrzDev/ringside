@@ -106,14 +106,19 @@ enum GroupUsage {
         for sharing in Dictionary(grouping: members.filter { $0.work != nil }, by: \.folder).values {
             let ordered = sharing.sorted { ($0.work!.from, $0.id) < ($1.work!.from, $1.id) }
             let perToken = ordered.first(where: \.billsPerToken)
-            let payers = ordered.filter { !$0.billsPerToken } + (perToken.map { [$0] } ?? [])
+            // Beside an account whose quota is read, one that has no reading is
+            // an idle login of the same folder: it has nothing to add, and its
+            // unknown price must not hide what the other one spent.
+            let plans = ordered.filter { !$0.billsPerToken }
+            let read = plans.filter { $0.work!.readsQuota }
+            let payers = (read.isEmpty ? plans : read) + (perToken.map { [$0] } ?? [])
             var figures: [String: Double] = [:]
             var missing: Set<String> = []
             for payer in payers {
                 for entry in payer.work!.projects {
                     if let cost = entry.cost {
                         figures[entry.project, default: 0] += cost
-                    } else {
+                    } else if !payer.work!.knowsPrice {
                         missing.insert(entry.project)
                     }
                 }
@@ -179,6 +184,11 @@ struct PeriodWork: Equatable, Sendable {
     /// When the period began, to the hour.
     let from: Int
     let projects: [ProjectWork]
+    /// The account's plan is measured by a quota that has been read.
+    var readsQuota = false
+    /// That quota also has a price, so a project without a cost is one this
+    /// account spent nothing on, not one whose price is unknown.
+    var knowsPrice = false
 }
 
 /// An account of a group as its project list sees it.
