@@ -1,6 +1,6 @@
 [package]
 name = "codenotch-hook"
-version = "1.30.0"
+version = "1.31.0"
 edition = "2021"
 description = "Ringside hook client: report Claude Code hook events to the running app"
 license = "MIT"

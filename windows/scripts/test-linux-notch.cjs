@@ -94,6 +94,7 @@ test('the contour stays aligned with the pill under CSS zoom',()=>{
 });
 test('Windows keeps its existing contour renderer when border anti-aliasing is off',()=>{
   const page=contourPage('right',1,'Win32');
+  page.context.applyAntialiasBorder('ssaa'); // not the default: a contour has to exist before it can be hidden
   page.context.applyAntialiasBorder('off');
   assert.equal(page.nodes[0].style.display,'none');
 });

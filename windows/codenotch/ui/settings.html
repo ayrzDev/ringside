@@ -195,6 +195,8 @@
           <div class="item" id="row-weekly-dashed" hidden><span>Dashed weekly ring</span><button class="switch" id="sw-weekly-dashed" role="switch" aria-checked="false" aria-label="Dashed weekly ring"></button></div>
           <div class="item"><span>Show remaining instead of used</span><button class="switch" id="sw-remaining" role="switch" aria-checked="false" aria-label="Show remaining instead of used"></button></div>
           <div class="item cap">The figure under each ring reads what is left — 87% instead of 13% used, the same number the card prints beside it. The rings themselves still fill by what is spent.</div>
+          <div class="item"><span>One ring per provider</span><button class="switch" id="sw-one-ring" role="switch" aria-checked="true" aria-label="One ring per provider"></button></div>
+          <div class="item cap">Accounts of the same provider share one ring. It shows the account with the most left; hover to see them all. Off, every account has its own ring.</div>
           <div class="item"><span>Show usage pace</span><button class="switch" id="sw-pace" role="switch" aria-checked="false" aria-label="Show usage pace"></button></div>
           <div class="item cap">The card adds how far a timed window is ahead of its clock — 12% deficit means 12 points more spent than the time gone would allow.</div>
           <div class="item aa-row">
@@ -1482,6 +1484,22 @@ const RESET_KEYS = ['Reset notifications', 'Show a card when Claude, Codex, Curs
 for(const [lang, values] of Object.entries(RESET_COPY)){
   RESET_KEYS.forEach((key, index) => { STATIC_TEXT[lang][key] = values[index]; });
 }
+// In the order of CODEX_KEYS
+const CODEX_COPY = {
+  'pt-BR':['Adicionar uma conta do ChatGPT','Cada conta entra com o Codex numa pasta própria. Ao desativar uma, ela deixa de ser lida e continua conectada.','Codex CLI não encontrada. Instale-a primeiro.','Já há um login do ChatGPT em andamento.','Um anel por provedor','Contas do mesmo provedor dividem um anel. Ele mostra a conta com mais saldo; passe o mouse para ver todas. Desativado, cada conta tem seu próprio anel.'],
+  ru:['Добавить аккаунт ChatGPT','Каждый аккаунт входит через Codex в своей папке. Отключённый аккаунт не читается, но вход в нём сохраняется.','Codex CLI не найдена. Сначала установите её.','Вход в ChatGPT уже выполняется.','Одно кольцо на сервис','Аккаунты одного сервиса делят одно кольцо. Оно показывает аккаунт с наибольшим остатком; наведите, чтобы увидеть все. Если выключено, у каждого аккаунта своё кольцо.'],
+  zh:['添加 ChatGPT 账户','每个账户在自己的文件夹中通过 Codex 登录。关闭某个账户会停止读取它，但保留其登录状态。','未找到 Codex CLI。请先安装。','已有一个 ChatGPT 登录正在进行。','每个服务商一个圆环','同一服务商的账户共用一个圆环，显示剩余最多的账户；悬停可查看全部。关闭后，每个账户各有一个圆环。'],
+  'zh-Hant':['新增 ChatGPT 帳號','每個帳號在自己的資料夾中透過 Codex 登入。關閉某個帳號會停止讀取它，但保留其登入狀態。','找不到 Codex CLI。請先安裝。','已有一個 ChatGPT 登入正在進行。','每個服務商一個圓環','同一服務商的帳號共用一個圓環，顯示剩餘最多的帳號；停留即可查看全部。關閉後，每個帳號各有一個圓環。'],
+  ja:['ChatGPT アカウントを追加','各アカウントは専用のフォルダーで Codex にログインします。オフにすると読み取りを止め、ログインは保持します。','Codex CLI が見つかりません。先にインストールしてください。','ChatGPT のログインがすでに進行中です。','プロバイダーごとにリング 1 つ','同じプロバイダーのアカウントは 1 つのリングを共有します。残りが最も多いアカウントを表示し、ホバーするとすべて表示します。オフにするとアカウントごとにリングが表示されます。'],
+  ko:['ChatGPT 계정 추가','각 계정은 자체 폴더에서 Codex로 로그인해요. 계정을 끄면 읽지 않지만 로그인은 유지돼요.','Codex CLI를 찾을 수 없어요. 먼저 설치하세요.','ChatGPT 로그인이 이미 진행 중이에요.','제공자당 링 하나','같은 제공자의 계정은 링 하나를 함께 써요. 가장 많이 남은 계정을 보여 주며, 마우스를 올리면 모두 볼 수 있어요. 끄면 계정마다 링이 생겨요.'],
+  es:['Añadir una cuenta de ChatGPT','Cada cuenta inicia sesión con Codex en su propia carpeta. Al desactivar una se deja de leer y se conserva su sesión.','No se encontró Codex CLI. Instálala primero.','Ya hay un inicio de sesión de ChatGPT en curso.','Un anillo por proveedor','Las cuentas de un mismo proveedor comparten un anillo. Muestra la cuenta con más saldo; pasa el cursor para verlas todas. Si está desactivado, cada cuenta tiene su propio anillo.'],
+  uk:['Додати обліковий запис ChatGPT','Кожен обліковий запис входить через Codex у власній теці. Вимкнений не читається, але вхід у ньому зберігається.','Codex CLI не знайдено. Спершу встановіть її.','Вхід у ChatGPT уже виконується.','Одне кільце на сервіс','Облікові записи одного сервісу мають спільне кільце. Воно показує той, де залишилося найбільше; наведіть, щоб побачити всі. Якщо вимкнено, кожен має власне кільце.'],
+  tr:['ChatGPT hesabı ekle','Her hesap kendi klasöründe Codex ile giriş yapar. Birini kapatmak onu okumayı durdurur, girişi ise korunur.','Codex CLI bulunamadı. Önce onu kurun.','Zaten bir ChatGPT girişi sürüyor.','Sağlayıcı başına tek halka','Aynı sağlayıcının hesapları tek halkayı paylaşır. Halka, en çok hakkı kalan hesabı gösterir; hepsini görmek için üzerine gelin. Kapalıyken her hesabın kendi halkası olur.'],
+};
+const CODEX_KEYS = ['Add a ChatGPT account', 'Each account signs in with Codex in a folder of its own. Switching one off stops reading it and keeps its sign-in.', 'Codex CLI not found. Install it first.', 'A ChatGPT sign-in is already running.', 'One ring per provider', 'Accounts of the same provider share one ring. It shows the account with the most left; hover to see them all. Off, every account has its own ring.'];
+for(const [lang, values] of Object.entries(CODEX_COPY)){
+  CODEX_KEYS.forEach((key, index) => { STATIC_TEXT[lang][key] = values[index]; });
+}
 const DEEPSEEK_COPY = {
   'pt-BR':['Formato de créditos','Saldo restante e tokens','Usado, restante e tokens','Compacto (apenas USD)'],
   ru:['Отображение кредитов','Остаток и токены','Потрачено, остаток и токены','Компактно (только USD)'],
@@ -1765,6 +1783,8 @@ const adaptivePill = remote('get_adaptive_pill', 'set_adaptive_pill', 'Adaptive 
 document.getElementById('sw-adaptive').addEventListener('click', () => adaptivePill.toggle());
 const showRemaining = remote('get_notch_shows_remaining', 'set_notch_shows_remaining', 'Show remaining instead of used', () => drawSwitch(document.getElementById('sw-remaining'), showRemaining));
 document.getElementById('sw-remaining').addEventListener('click', () => showRemaining.toggle());
+const oneRing = remote('get_one_ring_per_provider', 'set_one_ring_per_provider', 'One ring per provider', () => drawSwitch(document.getElementById('sw-one-ring'), oneRing));
+document.getElementById('sw-one-ring').addEventListener('click', () => oneRing.toggle());
 const showPace = remote('get_show_usage_pace', 'set_show_usage_pace', 'Show usage pace', () => drawSwitch(document.getElementById('sw-pace'), showPace));
 document.getElementById('sw-pace').addEventListener('click', () => showPace.toggle());
 const weeklyDashed = remote('get_weekly_ring_dashed', 'set_weekly_ring_dashed', 'Dashed weekly ring', () => drawSwitch(document.getElementById('sw-weekly-dashed'), weeklyDashed));
@@ -1931,6 +1951,93 @@ function toggleClaude(id){
   }
 }
 
+/* ---- Accounts: a row per ChatGPT account ---------------------------------
+   ~/.codex and each ~/.codex-<slug>, as on the Mac. One account keeps the provider's own row; past
+   that each has its row, and only the added ones can be signed in from here. */
+let codexAccounts = [];    // as claudeAccounts, from get_codex_accounts
+let codexAuth = {};
+let codexWatch = 0, codexWatchUntil = 0, codexAdding = null;
+const ADD_CODEX = 'Add a ChatGPT account';
+const ADD_CODEX_WHY = 'Each account signs in with Codex in a folder of its own. Switching one off stops reading it and keeps its sign-in.';
+function codexError(text){
+  if(text === 'Sign-in cancelled, failed or timed out. Try again.') return claudeError(text);
+  return ui(text, text);
+}
+function codexDetail(a, isOn){
+  if(!isOn) return a.address || '';
+  if(codexAuth.busy && codexAuth.profile_id === a.id) return ui(SIGNING_IN, SIGNING_IN);
+  if(!a.connected || a.status === 'needsAuth') return statusText({ status:'needsAuth' });
+  return [a.address || '', a.status ? statusText({ status:a.status }) : ''].filter(Boolean).join(' · ');
+}
+function codexBlock(a, isOn, locked){
+  const signingIn = codexAuth.busy && codexAuth.profile_id === a.id;
+  const signIn = isOn && a.id !== 'default' && (!a.connected || a.status === 'needsAuth') && !signingIn;
+  let h = '<div class="acct' + (isOn ? '' : ' off') + '">'
+    + '<div class="acct-line"><span class="acct-name">' + glyphHtml({ id:'codex', label:a.name }) + '<span>' + esc(a.name) + '</span></span>'
+    + '<span class="acct-end">'
+    + (signIn ? '<button class="btn" data-codex-sign-in="' + esc(a.id) + '"' + (codexAuth.busy ? ' disabled' : '') + '>' + esc(ui('Sign in', 'Sign in')) + '</button>' : '')
+    + '<button class="switch' + (isOn ? ' on' : '') + (locked ? ' locked' : '') + '" role="switch" aria-checked="' + isOn + '"'
+    + ' data-codex="' + esc(a.id) + '" aria-label="' + esc(a.name) + '"></button></span></div>';
+  const detail = codexDetail(a, isOn);
+  if(detail) h += '<div class="acct-detail">' + esc(detail) + '</div>';
+  return h + '</div>';
+}
+function addCodexBlock(){
+  return '<div class="acct"><div class="acct-line"><span class="acct-name"><span class="glyph letter">+</span><span>' + esc(ui(ADD_CODEX, ADD_CODEX)) + '</span></span>'
+    + '<span class="acct-end"><button class="btn" data-codex-add' + (codexAuth.busy ? ' disabled' : '') + '>' + esc(ui('Add…', 'Add…')) + '</button></span></div>'
+    + '<div class="acct-detail">' + esc(ui(ADD_CODEX_WHY, ADD_CODEX_WHY)) + '</div></div>';
+}
+function refreshCodex(){
+  return Promise.all([call('get_codex_accounts', undefined, null), call('get_codex_auth', undefined, null)]).then(([accounts, auth]) => {
+    if(Array.isArray(accounts)) codexAccounts = accounts.filter(a => a && typeof a.id === 'string');
+    const wasBusy = !!codexAuth.busy;
+    codexAuth = auth && typeof auth === 'object' ? auth : {};
+    if(wasBusy && !codexAuth.busy){
+      if(codexAdding && !codexAccounts.some(a => a.id === codexAdding)) strip(ui(NOT_ADDED, NOT_ADDED));
+      else if(/^Sign-in cancelled/.test(codexAuth.message || '')) strip(codexError(codexAuth.message));
+      codexAdding = null;
+    }
+    renderAccounts();
+  });
+}
+function watchCodex(){
+  clearTimeout(codexWatch);
+  return refreshCodex().then(() => {
+    if(codexAuth.busy) codexWatchUntil = Date.now() + 10000;
+    if(codexAuth.busy || Date.now() < codexWatchUntil) codexWatch = setTimeout(watchCodex, 1000);
+  });
+}
+function codexSignIn(id){
+  return invoke('connect_codex_account', { id })
+    .then(() => watchCodex())
+    .catch(e => { strip(codexError(errText(e))); refreshCodex(); });
+}
+function addCodex(){
+  invoke('add_codex_account')
+    .then(id => { codexAdding = id; return watchCodex(); })
+    .catch(e => { strip(codexError(errText(e))); refreshCodex(); });
+}
+function setCodexEnabled(id, enabled){
+  return invoke('set_codex_account_enabled', { id, enabled })
+    .then(() => { toast(); return refreshCodex(); })
+    .catch(e => { strip('set_codex_account_enabled failed: ' + errText(e)); refreshCodex(); });
+}
+function toggleCodex(id){
+  const a = codexAccounts.find(x => x.id === id);
+  if(!a) return;
+  const codexOn = notchOn().some(sl => sl.provider === 'codex');
+  if(codexOn && a.enabled){
+    // The last account switched off takes Codex off the notch, as the provider's own switch did
+    if(!codexAccounts.some(x => x.id !== id && x.enabled)){
+      if(notchOn().length <= 1){ toast(ui('At least one provider stays on the notch', 'At least one provider stays on the notch')); return; }
+      toggleNotch('codex');
+    }
+    setCodexEnabled(id, false);
+  } else {
+    (a.enabled ? Promise.resolve() : setCodexEnabled(id, true)).then(() => { if(!codexOn) toggleNotch('codex'); });
+  }
+}
+
 function renderAccounts(){
   const list = providerList();
   const onIds = notchOn().map(sl => sl.provider);
@@ -1942,9 +2049,14 @@ function renderAccounts(){
         const isOn = claudeOn && a.enabled;
         rows.push({ on:isOn, claude:true, html:locked => claudeBlock(a, isOn, locked) });
       }
+    } else if(p.id === 'codex' && codexAccounts.length > 1){
+      for(const a of codexAccounts){
+        const isOn = onIds.indexOf('codex') >= 0 && a.enabled;
+        rows.push({ on:isOn, codex:true, html:locked => codexBlock(a, isOn, locked) });
+      }
     } else {
       const isOn = onIds.indexOf(p.id) >= 0;
-      rows.push({ on:isOn, html:locked => accountBlock(p, isOn, locked) });
+      rows.push({ on:isOn, codex:p.id === 'codex', html:locked => accountBlock(p, isOn, locked) });
     }
   }
   const connected = rows.filter(r => r.on), off = rows.filter(r => !r.on);
@@ -1952,6 +2064,10 @@ function renderAccounts(){
   if(claudeAccounts.length){
     const group = connected.some(r => r.claude) ? connected : off;
     group.splice(group.map(r => !!r.claude).lastIndexOf(true) + 1, 0, { html:addClaudeBlock });
+  }
+  if(rows.some(r => r.codex)){
+    const group = connected.some(r => r.codex) ? connected : off;
+    group.splice(group.map(r => !!r.codex).lastIndexOf(true) + 1, 0, { html:addCodexBlock });
   }
   const locked = connected.filter(r => r.on).length === 1;
   document.getElementById('acc-on').innerHTML = connected.map(r => r.html(!!r.on && locked)).join('')
@@ -1990,6 +2106,11 @@ accountsPane.addEventListener('click', e => {
   if(np){ toggleNotch(np.dataset.np); return; }
   const account = e.target.closest('[data-claude]');
   if(account){ toggleClaude(account.dataset.claude); return; }
+  const codex = e.target.closest('[data-codex]');
+  if(codex){ toggleCodex(codex.dataset.codex); return; }
+  const codexIn = e.target.closest('[data-codex-sign-in]');
+  if(codexIn){ codexIn.disabled = true; codexSignIn(codexIn.dataset.codexSignIn); return; }
+  if(e.target.closest('[data-codex-add]')){ e.target.closest('[data-codex-add]').disabled = true; addCodex(); return; }
   const signIn = e.target.closest('[data-claude-sign-in]');
   if(signIn){ signIn.disabled = true; claudeSignIn(signIn.dataset.claudeSignIn); return; }
   const add = e.target.closest('[data-claude-add]');
@@ -2366,8 +2487,8 @@ const AA_INTERNAL_WHY = {
   ssaa8x: 'SSAA 8x aggressive smoothing: eliminates stair-steps on 1080p diagonal lines and logos.',
   ultra: 'Ultra aggressive 16x smoothing: maximum anti-aliasing and edge contrast preservation.'
 };
-let antialiasBorderMode = 'ssaa', aaBorderBusy = false;
-let antialiasInternalMode = 'ssaa', aaInternalBusy = false;
+let antialiasBorderMode = 'off', aaBorderBusy = false;
+let antialiasInternalMode = 'off', aaInternalBusy = false;
 let borderThickness = 2.5;
 let borderOpacity = 0.15;
 let borderColor = '#ffffff';
@@ -2402,7 +2523,7 @@ if(selBorder){
       .then(v => { antialiasBorderMode = typeof v === 'string' ? v : want; toast(); })
       .catch(err => {
         strip('set_antialias_border failed: ' + errText(err));
-        return call('get_antialias_border', undefined, 'ssaa').then(v => { if(typeof v === 'string') antialiasBorderMode = v; });
+        return call('get_antialias_border', undefined, 'off').then(v => { if(typeof v === 'string') antialiasBorderMode = v; });
       })
       .then(() => { aaBorderBusy = false; renderAntialias(); });
   });
@@ -2419,7 +2540,7 @@ if(selInternal){
       .then(v => { antialiasInternalMode = typeof v === 'string' ? v : want; toast(); })
       .catch(err => {
         strip('set_antialias_internal failed: ' + errText(err));
-        return call('get_antialias_internal', undefined, 'ssaa').then(v => { if(typeof v === 'string') antialiasInternalMode = v; });
+        return call('get_antialias_internal', undefined, 'off').then(v => { if(typeof v === 'string') antialiasInternalMode = v; });
       })
       .then(() => { aaInternalBusy = false; renderAntialias(); });
   });
@@ -2579,6 +2700,7 @@ function boot(){
     loadLook(),
     refreshOptions(),
     refreshClaude(),
+    refreshCodex(),
     call('get_notch_slots', undefined, []).then(v => {
       notchSlots = Array.isArray(v) ? v.filter(x => x && typeof x.provider === 'string').map(x => ({ provider:x.provider })) : [];
       renderAccounts();
@@ -2593,8 +2715,8 @@ function boot(){
     call('get_color_transition', undefined, null).then(v => { if(typeof v === 'string') colorTransition = v; renderTransition(); }),
     call('get_watch_limit', undefined, null).then(v => { if(typeof v === 'number') watchLimit = v; renderLimits(); }),
     call('get_critical_limit', undefined, null).then(v => { if(typeof v === 'number') criticalLimit = v; renderLimits(); }),
-    call('get_antialias_border', undefined, 'ssaa').then(v => { if(typeof v === 'string') antialiasBorderMode = v; renderAntialias(); }),
-    call('get_antialias_internal', undefined, 'ssaa').then(v => { if(typeof v === 'string') antialiasInternalMode = v; renderAntialias(); }),
+    call('get_antialias_border', undefined, 'off').then(v => { if(typeof v === 'string') antialiasBorderMode = v; renderAntialias(); }),
+    call('get_antialias_internal', undefined, 'off').then(v => { if(typeof v === 'string') antialiasInternalMode = v; renderAntialias(); }),
     call('get_border_thickness', undefined, 2.5).then(v => { if(typeof v === 'number') borderThickness = v; renderBorderControls(); }),
     call('get_border_opacity', undefined, 0.15).then(v => { if(typeof v === 'number') borderOpacity = v; renderBorderControls(); }),
     call('get_border_color', undefined, '#ffffff').then(v => { if(typeof v === 'string') borderColor = v; renderBorderControls(); }),
@@ -2615,10 +2737,12 @@ function boot(){
     adaptivePill.refresh(),
     weeklyDashed.refresh(),
     showRemaining.refresh(),
+    oneRing.refresh(),
     hooks.refresh()
   ];
   try { window.__TAURI__.event.listen('glyphs', e => { if(e.payload){ glyphs = e.payload; renderAccounts(); } }); } catch(e) { /* the letters stay */ }
   try { window.__TAURI__.event.listen('claude_accounts_changed', () => refreshClaude()); } catch(e) { /* read again on focus */ }
+  try { window.__TAURI__.event.listen('codex_accounts_changed', () => refreshCodex()); } catch(e) { /* read again on focus */ }
   try { window.__TAURI__.event.listen('mistral', () => refreshOptions()); } catch(e) { /* read again on focus */ }
   try { window.__TAURI__.event.listen('workbuddy', () => refreshOptions()); } catch(e) { /* read again on focus */ }
   // The window stays hidden until this first state is drawn (settings_window.rs), so it opens already
@@ -2634,6 +2758,7 @@ window.addEventListener('focus', () => {
   loadLook();
   refreshOptions();
   refreshClaude();
+  refreshCodex();
   // A screen can be plugged in, and the notch carried to another edge, while this window sits behind
   call('get_notch_edge', undefined, null).then(v => { if(typeof v === 'string') notchEdge = v; renderEdge(); });
   refreshScreens();

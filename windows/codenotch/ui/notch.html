@@ -90,6 +90,11 @@
   .c-head .mark svg{width:16px;height:16px;fill:currentColor}
   .pct{font-size:15px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
   .dim{opacity:.55}
+  /* Several accounts behind one ring: how many can be used, over its lower edge and inside the cell,
+     whose size the pill, the hot rectangles and a carry are all measured from */
+  .acct-count{position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);padding:0 4px;border-radius:6px;
+    font-size:9px;line-height:11px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;
+    color:var(--ink);background:var(--card);border:1px solid var(--edge);pointer-events:none}
   /* A stale reading dims the reading only. The track, the week and the glyph are all saying the same
      old thing, but whether an agent is running right now is current either way, so the activity arc
      keeps its strength — the Mac puts its own ActivityArc outside the opacity it gives the stale
@@ -100,8 +105,10 @@
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
   /* A 60 fps SVG transform animation in a transparent always-on-top window slows the whole desktop
      compositor (other apps stutter). steps() drops repaints to ~10 fps; it still reads as spinning/breathing. */
-  .arc-spin{animation:spin 1.2s steps(12) infinite;transform-origin:center}
-  .arc-pulse{animation:pulse 1.1s steps(6) infinite}
+  /* Turned as a whole element, on a layer of its own, so a step repaints nothing else */
+  .arc-spin{animation:spin 1.2s steps(12) infinite;transform-origin:center;will-change:transform}
+  .arc-pulse{animation:pulse 1.1s steps(6) infinite;will-change:opacity}
+  body.folded .activity,body.offscreen .activity{animation:none;will-change:auto}
   /* Windows' Animation effects switch: a still arc and a solid ring, as on the Mac under Reduce Motion */
   /* The Mac's NotchMotion.glide: an open card travels to the next cell as one object, its tail with it,
      instead of jumping there. Only between cells; a card that opens appears where it belongs. */
@@ -145,6 +152,22 @@
   .g-head{font-size:12px;font-weight:700;color:var(--ink-2);margin-top:12px}
   .g-box{border:1px solid var(--card-line);border-radius:10px;padding:0 10px 8px;margin-top:6px}
   .c-note{font-size:12px;color:var(--ink-3);line-height:1.5;margin-top:6px}
+  /* A group's card: one compact block per account, a hairline between them, the next to use first */
+  .acc{padding:5px 0;font-size:11px}
+  .acc + .acc,.acc-more{border-top:1px solid var(--card-rule)}
+  .a-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .a-name{font-size:12px;font-weight:700;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .a-side{color:var(--ink-dim);white-space:nowrap}
+  .a-spent{color:var(--crit);white-space:nowrap}
+  .a-row{display:flex;align-items:center;gap:6px;margin-top:2px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .a-label{width:36px;flex:0 0 auto;overflow:hidden;color:var(--ink-2)}
+  .a-track{flex:1;min-width:24px;height:4px;border-radius:2px;background:var(--bar);overflow:hidden}
+  .a-fill{display:block;height:100%}
+  .a-pct{min-width:30px;text-align:right}
+  .a-reset{min-width:56px;text-align:right;color:var(--ink-dim)}
+  .a-brief{color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .a-note{color:var(--ink-3);line-height:1.4;margin-top:1px}
+  .acc-more{padding-top:5px;font-size:11px;color:var(--ink-dim)}
   .c-sessions{margin-top:12px;border-top:1px solid var(--card-rule);padding-top:8px}
   .s-row{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-4);padding:2px 0}
   .s-dot{width:6px;height:6px;border-radius:3px;flex:0 0 auto}
@@ -242,9 +265,9 @@
   body.aa-border-ssaa8x #pillContourStroke,body.aa-border-ssaa8x .h-rest,body.aa-border-ssaa8x #grip .dot{filter:url(#ssaa8x)}
   body.aa-border-ultra #pillContourStroke,body.aa-border-ultra .h-rest,body.aa-border-ultra #grip .dot{filter:url(#ssaaUltra)}
 
-  body.aa-ssaa .ringwrap > svg,body.aa-internal-ssaa .ringwrap > svg,body.aa-internal-ssaa .glyph,body.aa-internal-ssaa .pct,body.aa-internal-ssaa .h-glyph,body.aa-internal-ssaa #grip .dot,body.aa-internal-ssaa #orbGoo .plain,body.aa-internal-ssaa #tail,body.aa-internal-ssaa .c-bar,body.aa-internal-ssaa .c-head .mark svg{filter:url(#ssaaSmooth)}
-  body.aa-internal-ssaa8x .ringwrap > svg,body.aa-internal-ssaa8x .glyph,body.aa-internal-ssaa8x .pct,body.aa-internal-ssaa8x .h-glyph,body.aa-internal-ssaa8x #grip .dot,body.aa-internal-ssaa8x #orbGoo .plain,body.aa-internal-ssaa8x #tail,body.aa-internal-ssaa8x .c-bar,body.aa-internal-ssaa8x .c-head .mark svg{filter:url(#ssaa8x)}
-  body.aa-internal-ultra .ringwrap > svg,body.aa-internal-ultra .glyph,body.aa-internal-ultra .pct,body.aa-internal-ultra .h-glyph,body.aa-internal-ultra #grip .dot,body.aa-internal-ultra #orbGoo .plain,body.aa-internal-ultra #tail,body.aa-internal-ultra .c-bar,body.aa-internal-ultra .c-head .mark svg{filter:url(#ssaaUltra)}
+  body.aa-ssaa .ringwrap > svg:not(.activity),body.aa-internal-ssaa .ringwrap > svg:not(.activity),body.aa-internal-ssaa .glyph,body.aa-internal-ssaa .pct,body.aa-internal-ssaa .h-glyph,body.aa-internal-ssaa #grip .dot,body.aa-internal-ssaa #orbGoo .plain,body.aa-internal-ssaa #tail,body.aa-internal-ssaa .c-bar,body.aa-internal-ssaa .c-head .mark svg{filter:url(#ssaaSmooth)}
+  body.aa-internal-ssaa8x .ringwrap > svg:not(.activity),body.aa-internal-ssaa8x .glyph,body.aa-internal-ssaa8x .pct,body.aa-internal-ssaa8x .h-glyph,body.aa-internal-ssaa8x #grip .dot,body.aa-internal-ssaa8x #orbGoo .plain,body.aa-internal-ssaa8x #tail,body.aa-internal-ssaa8x .c-bar,body.aa-internal-ssaa8x .c-head .mark svg{filter:url(#ssaa8x)}
+  body.aa-internal-ultra .ringwrap > svg:not(.activity),body.aa-internal-ultra .glyph,body.aa-internal-ultra .pct,body.aa-internal-ultra .h-glyph,body.aa-internal-ultra #grip .dot,body.aa-internal-ultra #orbGoo .plain,body.aa-internal-ultra #tail,body.aa-internal-ultra .c-bar,body.aa-internal-ultra .c-head .mark svg{filter:url(#ssaaUltra)}
   body.folded #pillContour{transform:scale(.14,.2);opacity:0}
   body[data-edge="left"] #pillContour{transform-origin:0 50%}
   body[data-edge="top"] #pillContour{transform-origin:50% 0}
@@ -415,8 +438,8 @@ const isLinux=/Linux/.test(navigator.platform);
 document.body.classList.toggle('linux-vector',isLinux);
 let notchEdge='right';
 function edgeIsVertical(){ return notchEdge==='left'||notchEdge==='right'; }
-let antialiasBorderMode='ssaa';
-let antialiasInternalMode='ssaa';
+let antialiasBorderMode='off';
+let antialiasInternalMode='off';
 let borderThickness=2.5;
 let borderColor='#ffffff';
 let borderOpacity=0.15;
@@ -686,6 +709,8 @@ const TEXT={
     'Claude and GPT models':'Claude, GPT and Argon models',
   },
   ko:{
+    'Run gh auth login — Ringside borrows the GitHub CLI\'s session.':'GitHub CLI의 세션을 빌려 씁니다. gh auth login을 실행하세요.',
+    'Signed out — sign in again from Settings':'로그아웃됨 — 설정에서 다시 로그인하세요',
     'Included usage':'포함 사용량',
     'API usage':'API 사용량',
     'On demand':'온디맨드',
@@ -754,6 +779,8 @@ const TEXT={
     'Last reported reset':'마지막으로 확인한 재설정 시각',
   },
   'pt-BR':{
+    'Run gh auth login — Ringside borrows the GitHub CLI\'s session.':'Execute gh auth login — o Ringside usa a sessão da GitHub CLI.',
+    'Signed out — sign in again from Settings':'Desconectada — entre novamente em Configurações',
     'Included usage':'Uso incluído',
     'Sign in':'Entrar',
     'Signing in...':'Entrando...',
@@ -817,6 +844,8 @@ const TEXT={
     'Working in':'Em execução em'
   },
   uk:{
+    'Run gh auth login — Ringside borrows the GitHub CLI\'s session.':'Виконайте gh auth login — Ringside користується сеансом GitHub CLI.',
+    'Signed out — sign in again from Settings':'Ви вийшли — увійдіть знову в налаштуваннях',
     'Included usage':'Використання в тарифі',
     'Sign in':'Увійти',
     'Signing in...':'Вхід...',
@@ -880,6 +909,8 @@ const TEXT={
     'Working in':'Працює в'
   },
   es:{
+    'Run gh auth login — Ringside borrows the GitHub CLI\'s session.':'Ejecuta gh auth login: Ringside usa la sesión de GitHub CLI.',
+    'Signed out — sign in again from Settings':'Sesión cerrada: vuelve a entrar desde Ajustes',
     'Included usage':'Uso incluido',
     'Sign in':'Iniciar sesión',
     'Signing in...':'Iniciando sesión...',
@@ -944,6 +975,8 @@ const TEXT={
     'Last reported reset':'Última renovación'
   },
   tr:{
+    'Run gh auth login — Ringside borrows the GitHub CLI\'s session.':"gh auth login komutunu çalıştırın — Ringside, GitHub CLI'nin oturumunu kullanır.",
+    'Signed out — sign in again from Settings':"Çıkış yapılmış — Ayarlar'dan yeniden giriş yapın",
     'Included usage':'Dahil kullanım',
     'API usage':'API kullanımı',
     'On demand':'İsteğe bağlı',
@@ -1016,6 +1049,8 @@ const TEXT={
     'Temporary internal error while reading usage; retrying':'Kullanım okunurken geçici bir iç hata oluştu; yeniden deneniyor',
   },
   ru:{
+    'Run gh auth login — Ringside borrows the GitHub CLI\'s session.':'Выполните gh auth login — Ringside использует сеанс GitHub CLI.',
+    'Signed out — sign in again from Settings':'Выполнен выход — войдите снова в настройках',
     'Last known usage — not current.':'Последние известные данные — не текущие лимиты.',
     'Last reported reset':'Последнее известное время сброса',
     'Included usage':'Включённое использование',
@@ -1075,6 +1110,8 @@ const TEXT={
     'Working in':'Работает в'
   },
   zh:{
+    'Run gh auth login — Ringside borrows the GitHub CLI\'s session.':'请运行 gh auth login — Ringside 借用 GitHub CLI 的会话。',
+    'Signed out — sign in again from Settings':'已退出登录 — 请在设置中重新登录',
     'Included usage':'包含用量',
     'API usage':'API 用量',
     'On demand':'按需用量',
@@ -1138,6 +1175,8 @@ const TEXT={
     'No sessions or API balance found in ~/.dsh':'在 ~/.dsh 中未找到会话或 API 余额',
   },
   'zh-Hant':{
+    'Run gh auth login — Ringside borrows the GitHub CLI\'s session.':'請執行 gh auth login — Ringside 借用 GitHub CLI 的工作階段。',
+    'Signed out — sign in again from Settings':'已登出 — 請在設定中重新登入',
     'Included usage':'包含用量',
     'API usage':'API 用量',
     'On demand':'按需用量',
@@ -1199,6 +1238,10 @@ const TEXT={
     'No OpenCode Go subscription on this account':'此帳號沒有 OpenCode Go 訂閱',
     'Credits':'額度',
     'No sessions or API balance found in ~/.dsh':'在 ~/.dsh 中未找到工作階段或 API 餘額',
+  },
+  ja:{
+    'Run gh auth login — Ringside borrows the GitHub CLI\'s session.':'gh auth login を実行してください。Ringside は GitHub CLI のセッションを利用します。',
+    'Signed out — sign in again from Settings':'ログアウト中 — 設定から再ログインしてください',
   },
 };
 // Kept as patterns rather than exact keys: each one carries a number, a plan name or an error
@@ -1613,7 +1656,7 @@ function setUiLanguage(lang){
   if(card&&card.classList.contains('show')) renderCard();
 }
 // "Is it working?" per provider: Claude from the four-state engine, the others from the activity probe. Returns running | attention | idle
-function workState(id){
+function workState(id,account){
   if(id==='claude'){
     if(stateSnap.agg==='running') return 'running';
     if(stateSnap.agg==='attention') return 'attention';
@@ -1621,7 +1664,7 @@ function workState(id){
     if(activity.some(a=>a.provider==='claude'&&a.state==='busy')) return 'running';
     return 'idle';
   }
-  const acts=activity.filter(a=>a.provider===id);
+  const acts=activity.filter(a=>a.provider===id&&(!account||!a.account||a.account===account));
   if(acts.some(a=>a.state==='waiting')) return 'attention';
   if(acts.some(a=>a.state==='busy')) return 'running';
   return 'idle';
@@ -1629,7 +1672,7 @@ function workState(id){
 function glyphHtml(p,small){
   const g=glyphs[p.base||p.id];
   if(g&&g.kind==='svg'&&g.svg) return `<span class="mark">${g.svg}</span>`;
-  if(g&&g.url) return `<img class="${g.kind}" src="${g.url}" alt="${p.name}"${small?' style="width:16px;height:16px;border-radius:4px"':''}>`;
+  if(g&&g.url) return `<img class="${g.kind}" src="${g.url}" alt="${esc(p.name).replace(/"/g,'&quot;')}"${small?' style="width:16px;height:16px;border-radius:4px"':''}>`;
   return small?'':p.glyph; // fallback letter
 }
 // Provider table (order = top to bottom in the pill). `glyph` is the fallback letter used when no mark is available
@@ -1675,9 +1718,34 @@ function accountLine(a){
   const plan=typeof a.plan==='string'&&a.plan?a.plan.charAt(0).toUpperCase()+a.plan.slice(1):'';
   return [a.address||'',plan].filter(Boolean).join(' · ');
 }
+// One cell per ChatGPT account, as for Claude. A lone default account publishes no list of accounts.
+function codexCells(){
+  const accounts=codexSnap.accounts;
+  if(Array.isArray(accounts)&&accounts.length){
+    return accounts.map(a=>({id:a.id==='default'?'codex':'codex@'+a.id,base:'codex',name:a.name,glyph:'Cx',
+      snap:{status:a.status,note:a.note,fetched_at:a.fetched_at,windows:a.windows,backoff_until:a.backoff_until||0},
+      account:accounts.length>1?accountLine(a):''}));
+  }
+  return codexSnap.status!=='absent'?[{id:'codex',base:'codex',name:'Codex',glyph:'Cx',snap:codexSnap}]:[];
+}
+// Rust's ranking of each provider holding several accounts, and whether they share a ring
+let rings={grouped:true,groups:[]};
+// One ring for the provider: the account to use next is the one it shows, all of them are on the card
+function groupedCells(base,cells){
+  const g=rings.grouped&&rings.groups.find(g=>g.provider===base);
+  if(!g||cells.length<2) return cells;
+  const best=g.accounts[0];
+  return [{id:'group:'+base,base,name:base==='claude'?'Claude':'Codex',glyph:cells[0].glyph,group:g,
+    snap:{status:best.status,note:best.note,fetched_at:best.fetched_at,windows:best.windows,backoff_until:best.backoff_until}}];
+}
+function loadGroups(){
+  invoke('get_account_groups').then(r=>{
+    if(!r||!Array.isArray(r.groups)) return;
+    rings=r; renderRing(); if(card.classList.contains('show')){ renderCard(); armWatchdog(); }
+  }).catch(()=>{});
+}
 function providers(){
-  const list=claudeCells();
-  if(codexSnap.status!=='absent') list.push({id:'codex',base:'codex',name:'Codex',glyph:'Cx',snap:codexSnap});
+  const list=[...groupedCells('claude',claudeCells()),...groupedCells('codex',codexCells())];
   if(glmSnap.status!=='absent') list.push({id:'glm',base:'glm',name:'z.ai',glyph:'Z.ai',snap:glmSnap});
   if(deepseekSnap.status!=='absent') list.push({id:'deepseek',base:'deepseek',name:'DeepSeek Harness',glyph:'DS',snap:deepseekSnap});
   if(opencodeSnap.status!=='absent') list.push({id:'opencode',base:'opencode',name:'OpenCode',glyph:'OC',snap:opencodeSnap});
@@ -1836,13 +1904,15 @@ function dashedArc(r,frac,color,width,extra=''){
 }
 
 // QUOTA_RING_RENDER_START
+/* Writing the same markup again still repaints the layer, so an unchanged drawing is left alone */
+function draw(el,html){ if(el.drawn!==html){ el.drawn=html; el.innerHTML=html; } }
 function renderRing(){
   const ps=providers();
   // Rebuild the DOM only when the structure changes (never swap the element under the cursor)
   const want=ps.map(p=>p.id+':'+(glyphs[p.base]?glyphs[p.base].kind:'-')).join(',');
   if(pill.dataset.cells!==want){
     pill.innerHTML=ps.map((p,i)=>`<div class="cell" data-p="${p.id}" style="--i:${i}">
-      <div class="ringwrap"><svg class="ring" viewBox="0 0 56 56"></svg><svg class="reading" viewBox="0 0 56 56"></svg><svg class="activity" viewBox="0 0 56 56"></svg><div class="glyph ${(!glyphs[p.base]&&p.glyph.length>1)?'small':''}">${glyphHtml(p)}</div></div>
+      <div class="ringwrap"><svg class="ring" viewBox="0 0 56 56"></svg><svg class="reading" viewBox="0 0 56 56"></svg><svg class="activity" viewBox="0 0 56 56"></svg><div class="glyph ${(!glyphs[p.base]&&p.glyph.length>1)?'small':''}">${glyphHtml(p)}</div>${p.group?'<div class="acct-count"></div>':''}</div>
       <div class="pct">—</div></div>`).join('');
     pill.dataset.cells=want;
   }
@@ -1850,13 +1920,15 @@ function renderRing(){
     const cell=pill.querySelector(`.cell[data-p="${p.id}"]`); if(!cell) continue;
     const svg=cell.querySelector('svg.ring'), reading=cell.querySelector('svg.reading'), activity=cell.querySelector('svg.activity'), pct=cell.querySelector('.pct'), glyph=cell.querySelector('.glyph'), wrap=cell.querySelector('.ringwrap');
     const h=ringWindow(p.snap,p.base,headlineOf(p.snap,p.base));
+    if(p.group){ const badge=cell.querySelector('.acct-count'); if(badge) badge.textContent=p.group.available+'/'+p.group.total; }
+    const account=p.group?null:p.id; // a group's ring is busy when any of its accounts is
     let inner=`<circle cx="28" cy="28" r="22" fill="${HOLE}"/><circle cx="28" cy="28" r="25" fill="none" stroke="${TRACK}" stroke-width="5"/>`;
     wrap.classList.toggle('pressed',!!refreshing[p.id]);
-    reading.innerHTML=h && h.count==null && h.amount==null?svgArc(25,Math.min(Math.max(meteredFraction(h.used,showRemaining),0),1),tone(h.used),5):'';
+    draw(reading,h && h.count==null && h.amount==null?svgArc(25,Math.min(Math.max(meteredFraction(h.used,showRemaining),0),1),tone(h.used),5):'');
     if(weeklyRing!=='off'){ // the week, thinner and at its own radius, in its own colour: a session at 12% beside a week at 91% is the case this exists for
       const wk=ringWindow(p.snap,p.base,weeklyOf(p.snap,p.base));
       // Inside, it shares the gap with the working indicator, so it stands down while that is showing
-      const taken=weeklyRing==='inside'&&workState(p.base)!=='idle';
+      const taken=weeklyRing==='inside'&&workState(p.base,account)!=='idle';
       if(wk&&(!h||wk.id!==h.id)&&!taken){
         const r=weeklyRing==='inside'?16:31;
         const frac=Math.min(Math.max(meteredFraction(wk.used,showRemaining),0),1);
@@ -1869,13 +1941,14 @@ function renderRing(){
         inner+=track+arc;
       }
     }
-    svg.innerHTML=inner;
+    draw(svg,inner);
     { // thin inner arc: spinning white = working, yellow pulse = waiting on you (one animation for all four, different sources)
       // Its own layer, so a stale reading can dim around it without dimming it: see `.ringwrap.stale`
-      const ws=workState(p.base);
-      if(ws==='running') activity.innerHTML=`<g class="arc-spin">${svgArc(19,0.28,INK,2.5)}</g>`;
-      else if(ws==='attention') activity.innerHTML=`<g class="arc-pulse"><circle cx="28" cy="28" r="19" fill="none" stroke="${WATCH}" stroke-width="2.5"/></g>`;
-      else activity.innerHTML='';
+      const ws=workState(p.base,account);
+      activity.classList.toggle('arc-spin',ws==='running');
+      activity.classList.toggle('arc-pulse',ws==='attention');
+      draw(activity,ws==='running'?svgArc(19,0.28,INK,2.5)
+        :ws==='attention'?`<circle cx="28" cy="28" r="19" fill="none" stroke="${WATCH}" stroke-width="2.5"/>`:'');
     }
     if(p.snap.status==='needsAuth'||p.snap.status==='none') pct.textContent='—';
     else if(h && h.count!=null) pct.textContent='~'+h.count;
@@ -1945,13 +2018,18 @@ async function signInClaude(){
   renderCard();
 }
 // CLAUDE_AUTH_ACTIONS_END
+// How far a window's bar is filled, on the card of one account or of several
+function barWidth(w){ return (Math.min(Math.max(meteredFraction(w.used,showRemaining),0),1)*100).toFixed(0); }
 function renderCard(){
   const c=document.getElementById('card');
-  const p=providers().find(x=>x.id===hoverId)||providers()[0];
+  const ps=providers(), of=String(hoverId).replace(/^group:/,'').split('@')[0];
+  // A ring that has just become a group, or stopped being one, keeps its card
+  const p=ps.find(x=>x.id===hoverId)||ps.find(x=>x.base===of)||ps[0];
+  if(p.group){ renderGroupCard(c,p); return; }
   const snap=p.snap;
   const headIcon=glyphHtml(p,true);
-  // Several Claude accounts share the provider's title, and the line under it says whose card it is
-  let html=`<div class="c-head">${headIcon}<span class="c-title">${esc(ui().title(p.account?'Claude':p.name))}</span></div>`;
+  // Several accounts share the provider's title, and the line under it says whose card it is
+  let html=`<div class="c-head">${headIcon}<span class="c-title">${esc(ui().title(p.account?(p.base==='codex'?'Codex':'Claude'):p.name))}</span></div>`;
   if(p.account) html+=`<div class="c-sub c-account">${esc(p.account)}</div>`;
   if(staleOf(snap)&&snap.fetched_at) html+=`<div class="c-sub">${ui().updated(ago(snap.fetched_at))}</div>`;
   if(snap.status==='needsAuth'){
@@ -1982,7 +2060,7 @@ function renderCard(){
       }
       html+=`<div class="win">
         <div class="w-row"><span class="w-label">${esc(textCopy(w.label))}</span><span class="w-reset">${esc(quotaResetCopy(snap,p.base,w))}</span></div>
-        <div class="w-track"><div class="w-fill" style="width:${(Math.min(Math.max(meteredFraction(w.used,showRemaining),0),1)*100).toFixed(0)}%;background:${tone(w.used)}"></div></div>
+        <div class="w-track"><div class="w-fill" style="width:${barWidth(w)}%;background:${tone(w.used)}"></div></div>
         <div class="w-used">${esc(usedCopy(w))}</div>
       </div>`;
     }
@@ -2001,7 +2079,7 @@ function renderCard(){
     }
   }else{ // other providers: detected activity rows (Cursor reports state; Codex/Antigravity are inferred from recent writes)
     // Waiting before busy, newest first within each, so what gets cut is what matters least
-    const acts=activity.filter(a=>a.provider===p.base).sort((a,b)=>(b.state==='waiting')-(a.state==='waiting')||b.since-a.since);
+    const acts=activity.filter(a=>a.provider===p.base&&(!a.account||a.account===p.id)).sort((a,b)=>(b.state==='waiting')-(a.state==='waiting')||b.since-a.since);
     if(acts.length){
       html+=`<div class="c-sessions">`;
       for(const a of acts.slice(0,SESSION_ROWS)){
@@ -2014,6 +2092,96 @@ function renderCard(){
   c.innerHTML=html;
   const signIn=c.querySelector('#claude-sign-in');
   if(signIn) signIn.onclick=e=>{e.stopPropagation();signInClaude();};
+  placeCard();
+}
+// GROUP_CARD_START
+const GROUP_COPY={
+  en:{available:(x,y)=>`${x}/${y} available`,spent:w=>`Spent · ${w}`,same:n=>`Same account as ${n}`,out:'Signed out — sign in again from Settings',more:n=>`+${n} more`,hours:n=>`${n}h`,week:'Week',month:'Month',mins:n=>`${n} min`},
+  tr:{available:(x,y)=>`${x}/${y} hesap müsait`,spent:w=>`Doldu · ${w}`,same:n=>`${n} ile aynı hesap`,out:"Çıkış yapılmış — Ayarlar'dan yeniden giriş yapın",more:n=>`+${n} hesap daha`,hours:n=>`${n} sa`,week:'Hafta',month:'Ay',mins:n=>`${n} dk`},
+  ko:{available:(x,y)=>`${y}개 중 ${x}개 사용 가능`,spent:w=>`소진 · ${w}`,same:n=>`${n}과(와) 같은 계정`,out:'로그아웃됨 — 설정에서 다시 로그인하세요',more:n=>`외 ${n}개`,hours:n=>`${n}시간`,week:'주간',month:'월간',mins:n=>`${n}분`},
+  'pt-BR':{available:(x,y)=>`${x}/${y} disponíveis`,spent:w=>`Esgotada · ${w}`,same:n=>`Mesma conta que ${n}`,out:'Desconectada — entre novamente em Configurações',more:n=>`+${n} contas`,hours:n=>`${n} h`,week:'Semana',month:'Mês',mins:n=>`${n} min`},
+  uk:{available:(x,y)=>`Доступно ${x}/${y}`,spent:w=>`Вичерпано · ${w}`,same:n=>`Той самий обліковий запис, що й ${n}`,out:'Ви вийшли — увійдіть знову в налаштуваннях',more:n=>`Ще ${n}`,hours:n=>`${n} год`,week:'Тиждень',month:'Місяць',mins:n=>`${n} хв`},
+  es:{available:(x,y)=>`${x}/${y} disponibles`,spent:w=>`Agotada · ${w}`,same:n=>`La misma cuenta que ${n}`,out:'Sesión cerrada: vuelve a entrar desde Ajustes',more:n=>`+${n} más`,hours:n=>`${n} h`,week:'Semana',month:'Mes',mins:n=>`${n} min`},
+  ru:{available:(x,y)=>`Доступно ${x}/${y}`,spent:w=>`Исчерпано · ${w}`,same:n=>`Тот же аккаунт, что и ${n}`,out:'Выполнен выход — войдите снова в настройках',more:n=>`Ещё ${n}`,hours:n=>`${n} ч`,week:'Неделя',month:'Месяц',mins:n=>`${n} мин`},
+  zh:{available:(x,y)=>`${x}/${y} 可用`,spent:w=>`已用尽 · ${w}`,same:n=>`与 ${n} 是同一账户`,out:'已退出登录 — 请在设置中重新登录',more:n=>`另有 ${n} 个`,hours:n=>`${n} 小时`,week:'每周',month:'每月',mins:n=>`${n} 分钟`},
+  'zh-Hant':{available:(x,y)=>`${x}/${y} 可用`,spent:w=>`已用完 · ${w}`,same:n=>`與 ${n} 是同一帳號`,out:'已登出 — 請在設定中重新登入',more:n=>`另有 ${n} 個`,hours:n=>`${n} 小時`,week:'每週',month:'每月',mins:n=>`${n} 分鐘`},
+  ja:{available:(x,y)=>`${x}/${y} 利用可能`,spent:w=>`使い切り · ${w}`,same:n=>`${n} と同じアカウント`,out:'ログアウト中 — 設定から再ログインしてください',more:n=>`他 ${n} 件`,hours:n=>`${n}時間`,week:'週間',month:'月間',mins:n=>`${n}分`}
+};
+function groupCopy(){ return GROUP_COPY[uiLang]||GROUP_COPY.en; }
+function percentOf(figure){ return uiLang==='tr'?trPercent(figure):figure+'%'; }
+// When a limit opens again, as briefly as it can be said: it shares its line with other things
+function briefReset(ms,now=Date.now()){
+  if(!ms||ms<=now) return '';
+  const min=Math.ceil((ms-now)/60000);
+  if(min<60) return groupCopy().mins(min);
+  const d=new Date(ms), locale=ui().locale;
+  if(daysApart(now,ms)>=7) return d.toLocaleDateString(locale,{month:'short',day:'numeric'});
+  const time=d.toLocaleTimeString(locale,{hour:'numeric',minute:'2-digit',hourCycle:stateSnap.clock_24h?'h23':'h12'});
+  return ms-now<24*60*60*1000?time:d.toLocaleDateString(locale,{weekday:'short'})+' '+time;
+}
+function spanOf(w){
+  const hours=(w.duration_ms||0)/3600000;
+  if(hours>=25*24) return groupCopy().month;
+  if(hours>=6*24||['seven_day','weekly_all','weekly','secondary'].includes(w.id)) return groupCopy().week;
+  return groupCopy().hours(Math.round(hours)||5);
+}
+function figureOf(row){
+  if(row.lapsed) return '—';
+  const w=row.window;
+  return percentOf((w.derived?'~':'')+(showRemaining?leftPctText(w.used):pctText(w.used)));
+}
+function accountBlock(a,brief){
+  const copy=groupCopy();
+  let side='', body='';
+  if(a.spent_until) side=`<span class="a-spent">${esc(copy.spent(briefReset(a.spent_until)||ui().resetting))}</span>`;
+  else if(!a.signed_out&&!a.same_as&&a.fetched_at&&staleOf(a)) side=`<span class="a-side">${esc(ago(a.fetched_at))}</span>`;
+  if(a.spent_until){ /* one line: its name and when it opens */ }
+  else if(a.same_as) body=`<div class="a-note">${esc(copy.same(a.same_as))}</div>`;
+  else if(a.signed_out) body=`<div class="a-note">${esc(copy.out)}</div>`;
+  else if(!a.rows.length) body=`<div class="a-note">${esc(textCopy(a.note||'Waiting for first reading…'))}</div>`;
+  else if(brief) body=`<div class="a-brief">${a.rows.map(r=>esc(spanOf(r.window)+' '+figureOf(r))).join(' · ')}</div>`;
+  else body=a.rows.map(r=>{
+    const fill=r.lapsed?'':`<span class="a-fill" style="width:${barWidth(r.window)}%;background:${tone(r.window.used)}"></span>`;
+    return `<div class="a-row"><span class="a-label">${esc(spanOf(r.window))}</span><span class="a-track">${fill}</span><span class="a-pct">${esc(figureOf(r))}</span><span class="a-reset">${esc(r.lapsed?'':briefReset(r.window.resets_at))}</span></div>`;
+  }).join('');
+  return `<div class="acc"><div class="a-head"><span class="a-name">${esc(a.label)}</span>${side}</div>${body}</div>`;
+}
+function groupSessions(p,cap){
+  const rows=p.base==='claude'
+    ?stateSnap.sessions.filter(s=>s.state!=='idle').map(s=>({colour:STATE_DOT[s.state]||'#666',name:s.title}))
+    :activity.filter(a=>a.provider===p.base).sort((a,b)=>(b.state==='waiting')-(a.state==='waiting')||b.since-a.since)
+      .map(a=>({colour:a.state==='waiting'?WATCH:INK,name:a.name}));
+  if(!rows.length) return '';
+  return `<div class="c-sessions">${rows.slice(0,cap).map(r=>`<div class="s-row"><span class="s-dot" style="background:${r.colour}"></span>${esc(r.name)}</div>`).join('')}${moreRow(rows.length-cap)}</div>`;
+}
+function groupCardHtml(p,listed,brief,sessionCap){
+  const g=p.group, hidden=g.accounts.length-listed;
+  return `<div class="c-head">${glyphHtml(p,true)}<span class="c-title">${esc(p.name)}</span></div>`
+    +`<div class="c-sub">${esc(groupCopy().available(g.available,g.total))}</div>`
+    +g.accounts.slice(0,listed).map(a=>accountBlock(a,brief)).join('')
+    +(hidden>0?`<div class="acc-more">${esc(groupCopy().more(hidden))}</div>`:'')
+    +groupSessions(p,sessionCap);
+}
+// The ways to draw a group's card, fullest first: with bars, then a line of figures per account,
+// then fewer sessions, then fewer accounts with the rest counted. The first that fits is used.
+function groupLayouts(count){
+  const layouts=[[count,false,SESSION_ROWS],[count,true,SESSION_ROWS],[count,true,1]];
+  for(let listed=count-1;listed>0;listed--) layouts.push([listed,true,1]);
+  return layouts;
+}
+// GROUP_CARD_END
+// The height a card may take, in the page's own px
+function cardRoom(){
+  if(CARD_ONLY) return Math.min(600,(window.screen&&screen.availHeight)||600)-TAIL_LENGTH-16;
+  const z=parseFloat(document.documentElement.style.zoom)||1, H=innerHeight/z;
+  return H-insets[0]-insets[2]-(edgeIsVertical()?16:150);
+}
+function renderGroupCard(c,p){
+  const room=cardRoom();
+  for(const [listed,brief,sessions] of groupLayouts(p.group.accounts.length)){
+    c.innerHTML=groupCardHtml(p,listed,brief,sessions);
+    if(c.scrollHeight<=room) break;
+  }
   placeCard();
 }
 // The card follows the hovered cell: centred on it along the pill (kept inside the window), tail pointing at it.
@@ -2759,7 +2927,11 @@ function scheduleFold(){
   tuckTimer=setTimeout(()=>{ if(foldAllowed()) arcIn(false); },turnBack);
   foldTimer=setTimeout(()=>{ if(foldAllowed()) setFolded(true); },FOLD_GRACE+turnBack);
 }
-function applyUiFlags(f){ onHover=!!(f&&f.notch_on_hover); scheduleFold(); }
+function applyUiFlags(f){
+  onHover=!!(f&&f.notch_on_hover);
+  document.body.classList.toggle('offscreen',!!f&&f.notch_visible===false); // hidden: nothing to animate
+  scheduleFold();
+}
 /* A full-screen app in front folds it as Show on hover would, whatever Show says, and at once rather
    than after the grace — the Mac's foldForFullScreen. */
 function applyFullScreen(on){
@@ -2791,12 +2963,12 @@ invoke('get_notch_shows_remaining').then(v=>{ showRemaining=v===true; renderRing
 listen('show_usage_pace',e=>{ showPace=e.payload===true; if(card.classList.contains('show')) renderCard(); }).catch(()=>{});
 invoke('get_show_usage_pace').then(v=>{ showPace=v===true; }).catch(()=>{});
 
-listen('usage',e=>{usage=e.payload||usage;claudeActionMessage='';settle('claude');renderRing();if(card.classList.contains('show'))renderCard();})
+listen('usage',e=>{usage=e.payload||usage;claudeActionMessage='';settle('claude');settle('group:claude');loadGroups();renderRing();if(card.classList.contains('show'))renderCard();})
   .catch(e=>notice('listen(usage) failed: '+e));
 listen('state',e=>{stateSnap=e.payload||stateSnap;setUiLanguage(stateSnap.lang_resolved);renderRing();if(card.classList.contains('show'))renderCard();})
   .catch(e=>notice('listen(state) failed: '+e));
 listen('notice',e=>notice(e.payload)).catch(()=>{});
-listen('codex',e=>{codexSnap=e.payload||codexSnap;settle('codex');renderRing();if(card.classList.contains('show'))renderCard();}).catch(()=>{});
+listen('codex',e=>{codexSnap=e.payload||codexSnap;settle('codex');settle('group:codex');document.querySelectorAll('#pill .cell[data-p^="codex@"]').forEach(el=>settle(el.dataset.p));loadGroups();renderRing();if(card.classList.contains('show'))renderCard();}).catch(()=>{});
 listen('cursor',e=>{cursorSnap=e.payload||cursorSnap;settle('cursor');renderRing();if(card.classList.contains('show'))renderCard();}).catch(()=>{});
 invoke('get_cursor').then(u=>{cursorSnap=u||cursorSnap;renderRing();}).catch(()=>{});
 listen('grok',e=>{grokSnap=e.payload||grokSnap;settle('grok');renderRing();if(card.classList.contains('show'))renderCard();}).catch(()=>{});
@@ -2851,7 +3023,9 @@ invoke('get_notch_edge').then(e=>{applyEdge(e);reportDpr();}).catch(()=>reportDp
 invoke('get_codex').then(u=>{codexSnap=u||codexSnap;renderRing();}).catch(()=>{});
 invoke('get_usage').then(u=>{usage=u||usage;renderRing();}).catch(e=>notice('get_usage failed: '+e));
 invoke('get_state').then(s=>{stateSnap=s||stateSnap;setUiLanguage(stateSnap.lang_resolved);renderRing();}).catch(()=>{});
-setInterval(()=>{renderRing();if(card.classList.contains('show'))renderCard();},30_000); // freshness changes even without a new response
+for(const event of ['claude_accounts_changed','codex_accounts_changed','one_ring_per_provider']) listen(event,loadGroups).catch(()=>{});
+loadGroups();
+setInterval(()=>{loadGroups();renderRing();if(card.classList.contains('show'))renderCard();},30_000); // freshness changes even without a new response
 setInterval(async()=>{
   if(!claudeAuth.busy&&!(hoverId==='claude'&&card.classList.contains('show'))) return;
   try{

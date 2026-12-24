@@ -55,20 +55,40 @@ fn backup_and_write(path: &PathBuf, root: &Value) -> Result<(), String> {
     std::fs::write(path, txt).map_err(|e| e.to_string())
 }
 
+/// The hook beside this program, where the installer puts it.
+fn hook_path() -> Result<PathBuf, String> {
+    Ok(std::env::current_exe()
+        .map_err(|e| e.to_string())?
+        .parent()
+        .ok_or("cannot locate the program directory")?
+        .join("codenotch-hook.exe"))
+}
+
+/// On only when Claude Code has hooks of ours and every one runs this install's helper, which is
+/// there. One left from another install, or from before the app was renamed or moved, reads as off,
+/// so turning the switch on rewrites it.
+fn points_here(settings: &Value, hook: &str, exists: bool) -> bool {
+    // Windows paths compare without regard to case.
+    let ours = format!("\"{hook}\" ").to_lowercase();
+    let commands: Vec<String> = settings["hooks"].as_object().into_iter().flatten()
+        .filter_map(|(_, entries)| entries.as_array()).flatten()
+        .filter(|entry| is_ours(entry))
+        .flat_map(|entry| entry["hooks"].as_array().into_iter().flatten())
+        .filter_map(|h| h["command"].as_str())
+        .filter(|c| c.contains("codenotch-hook") || c.contains("eatbean-hook") || c.contains("pacman-hook"))
+        .map(str::to_lowercase)
+        .collect();
+    exists && !commands.is_empty() && commands.iter().all(|c| c.starts_with(&ours))
+}
+
 pub fn is_installed() -> bool {
-    settings_path()
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .map(|t| t.contains("codenotch-hook"))
-        .unwrap_or(false)
+    let (Some(path), Ok(hook)) = (settings_path(), hook_path()) else { return false };
+    points_here(&load(&path), &hook.display().to_string(), hook.is_file())
 }
 
 pub fn install() -> Result<String, String> {
     let path = settings_path().ok_or("cannot find the user directory")?;
-    let hook_exe = std::env::current_exe()
-        .map_err(|e| e.to_string())?
-        .parent()
-        .ok_or("cannot locate the program directory")?
-        .join("codenotch-hook.exe");
+    let hook_exe = hook_path()?;
     if !hook_exe.exists() {
         return Err(format!("missing {}", hook_exe.display()));
     }
@@ -119,4 +139,27 @@ pub fn uninstall() -> Result<String, String> {
     }
     backup_and_write(&path, &root)?;
     Ok(format!("removed {removed} Ringside hook(s)"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hooks_read_as_installed_only_when_they_run_this_installs_helper() {
+        let here = r"C:\Users\u\AppData\Local\Ringside\codenotch-hook.exe";
+        let settings = |commands: &[&str]| json!({"hooks": {"Stop": commands.iter()
+            .map(|c| json!({"hooks": [{"type": "command", "command": c}]})).collect::<Vec<_>>()}});
+        let ours = format!("\"{here}\" done");
+        assert!(points_here(&settings(&[&ours, "my-own-hook"]), here, true));
+        assert!(points_here(&settings(&[&ours.replace("Users", "users").replace("Ringside", "ringside")]), here, true), "paths ignore case");
+        assert!(!points_here(&settings(&[&ours]), here, false), "the helper is gone");
+        let old = r#""C:\Users\u\AppData\Local\Codenotch\codenotch-hook.exe" done"#;
+        assert!(!points_here(&settings(&[old]), here, true), "another install's");
+        assert!(!points_here(&settings(&[&ours, old]), here, true), "one stale entry is enough");
+        assert!(!points_here(&settings(&[r#""C:\x\eatbean-hook.exe" done"#]), here, true));
+        for empty in [settings(&["my-own-hook"]), json!({}), json!({"hooks": "nonsense"})] {
+            assert!(!points_here(&empty, here, true), "{empty}");
+        }
+    }
 }

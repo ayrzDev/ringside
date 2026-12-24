@@ -23,15 +23,49 @@ standalone CLI must be installed. Switching a row off stops reading that
 account and keeps its sign-in. Authentication, cached readings and retry deadlines stay
 separate, including after rate limiting or reconnection.
 
+## ChatGPT accounts
+
+The same for Codex: `~/.codex` and each `~/.codex-<slug>` holding a sign-in. Add a ChatGPT
+account creates the next `~/.codex-<n>` folder and runs `codex login` in a visible console
+with `CODEX_HOME` set to it; you sign in yourself. Each account is read from its own folder
+only (`auth.json`, session files and the `codex app-server` child), with its own cache and
+retry deadline, and an added account keeps its sign-in in that folder rather than the system
+keyring. An exported `CODEX_HOME` still moves the default account when it names a folder that
+is not one of `~/.codex` or `~/.codex-*`; otherwise the default account is `~/.codex`. Two
+folders signed in to one ChatGPT account are shown once, and the other says whose it is.
+
+## One ring per provider
+
+With two or more Claude or ChatGPT accounts switched on, the provider has one ring, with a
+badge reading available/total. It shows the account to use next: a usable one with the most
+left, fresh before stale, then spent ones by when they open. Hovering lists every account; a
+spent one takes a line saying when it opens. A long list is drawn compactly, and if the
+screen is still too short it says how many more there are. Clicking refreshes every account
+of the group, each within its own limits. In taskbar mode the cell is grouped the same way,
+without the badge. Settings → Appearance → One ring per provider (on by default) turns it off.
+
 ## Hidden background execution and terminal suppression
 
 On Windows 11 with modern default terminal emulators (such as Windows Terminal or OpenConsole), launching console executables (`powershell.exe`, `agy.exe`, `codex.exe`, `node.exe`, `gh.exe`, `claude -p`) from a GUI application without an attached console can cause Windows Terminal to intercept console allocation and flash a terminal window or tab on screen during periodic background polling.
 
 Ringside establishes a permanent hidden console session at process initialization (`AllocConsole` followed immediately by `ShowWindow(GetConsoleWindow(), SW_HIDE)` and a custom `SetConsoleCtrlHandler` that ignores console events). All background child processes inherit this pre-allocated hidden console session alongside `CREATE_NO_WINDOW`, preventing any terminal window from flashing or popping up on screen.
 
+## Idle cost
+
+While nothing is working the activity probes run every 10 s instead of every 2 s (a hook event
+brings them back at once; a known Claude desktop network process is still sampled every 2 s), and
+the pointer is checked every 150 ms while it is far from the notch, 50 ms when near or a card is
+open. `scripts/measure-idle.ps1 -ExePath <path to codenotch.exe>` reports the CPU time and memory
+of an installed copy and its WebView2 processes; the Windows Package job puts the same figures in
+its summary.
+
 ## Anti-aliasing and border controls
 
-Settings → Appearance provides separate controls for **Borders** (`off`, `subpixel`, `vector`, `ssaa`, `ssaa8x`, `ultra`; default `ssaa` / SSAA 4x) and **Content** (`off`, `subpixel`, `ssaa`, `ssaa8x`, `ultra`; default `ssaa` / SSAA 4x), alongside **Border thickness** (`0.0 px` to `3.0 px`, default `2.5 px`), **Border opacity** (default `15%`), and **Border colour** (default `#ffffff`).
+Settings → Appearance provides separate controls for **Borders** (`off`, `subpixel`, `vector`, `ssaa`, `ssaa8x`, `ultra`; default `off`) and **Content** (`off`, `subpixel`, `ssaa`, `ssaa8x`, `ultra`; default `off`), alongside **Border thickness** (`0.0 px` to `3.0 px`, default `2.5 px`), **Border opacity** (default `15%`), and **Border colour** (default `#ffffff`).
+
+The SSAA modes blur through an SVG filter and cost CPU, so they are not the default; a config
+still holding the old `ssaa` default is moved to `off` once. The turning and pulsing activity
+arcs are never filtered.
 
 Anti-aliasing smoothing applies consistently across the entire interface:
 - **Borders**: Tunes the vector pill contour (`#pillContourStroke`), fillets, resting arcs (`.h-rest`), handle disc borders (`.h-disc`), and drag handle dot outlines (`#grip .dot`). Vector SVG mode renders an open vector contour (`#pillContourStroke`) so that the edge where the notch emerges from the screen bezel remains completely unbordered. Subpixel mode adds subpixel edge feathering and precision stroke antialiasing.
@@ -71,7 +105,7 @@ custom shells, vertical taskbars and secondary taskbars are not supported.
 | Cell | Source | How it reads it |
 |---|---|---|
 | **Claude** | First, as on the Mac, the usage response Claude Desktop already cached (read only, matched to the account's organization, used while under 30 minutes old); otherwise `GET https://api.anthropic.com/api/oauth/usage` with the token Claude Code keeps in `~/.claude/.credentials.json` | Session / weekly windows with a five-minute request-attempt floor per account, including manual refresh. 429 back-off honours the full Retry-After (seconds or HTTP-date), with per-account deadlines persisted across restarts; stale readings dimmed with their age. Renews that token by running the standalone `claude -p` shortly before it expires (Claude Code inside the desktop app never writes this file), and never sends an expired one. A thin arc spins inside the ring while a Claude session is working, and pulses amber when one is waiting on you (Claude Code hooks + transcript watcher, desktop app included). |
-| **Codex** | The local Codex sign-in in `~/.codex/auth.json` (read only, never refreshed), falling back to the newest session snapshot | Live primary/secondary windows (5h + weekly on paid plans, a monthly window on free) while Codex is signed in; Spark and Code review appear on the hover card when Codex reports them; otherwise the last snapshot, marked stale by its own timestamp. |
+| **Codex** | Each account's Codex sign-in, `~/.codex/auth.json` or `~/.codex-<slug>/auth.json` (read only, never refreshed), falling back to the newest session snapshot | Live primary/secondary windows (5h + weekly on paid plans, a monthly window on free) while Codex is signed in; Spark and Code review appear on the hover card when Codex reports them; otherwise the last snapshot, marked stale by its own timestamp. |
 | **Cursor** | The editor's own session from `state.vscdb` → `cursor.com/api/usage-summary` | Included usage / API usage / on-demand, reset at billing-cycle end. Nothing to sign into: it borrows the editor's session, so there is only ever one account. |
 | **Grok** | The Grok CLI's own session in `~/.grok/auth.json` (read only, never refreshed) → `cli-chat-proxy.grok.com/v1/billing?format=credits`, the endpoint that CLI's own `/usage` asks | The weekly Grok Build allowance, with the account on the hover card. Only a session minted by `auth.x.ai` is used — the file can also hold a customer IdP token meant for that customer's private proxy. A fresh weekly period reads 0 %, not "unmetered". |
 | **GitHub Copilot** | The GitHub CLI's own session, read only: `GH_TOKEN`/`GITHUB_TOKEN` when set, else `oauth_token` in `%APPDATA%\GitHub CLI\hosts.yml`, else `gh auth token` run hidden (the token may live in Credential Manager) → `api.github.com/copilot_internal/user`, the quota endpoint GitHub's own editors ask | Premium requests on the ring, with chat requests and completions on the hover card; all reset on the first of the month. An `unlimited` quota, or one with no entitlement, draws nothing. The account and plan are named on the card. Sign in with `gh auth login`; Ringside never starts a sign-in itself. |
@@ -481,6 +515,8 @@ originated in [Im-Midi/Pac-Man](https://github.com/Im-Midi/Pac-Man) (MIT).
 
 Internal names are still `codenotch` — the executables, `%APPDATA%\codenotch`, the
 `CODENOTCH_*` variables and the hook markers — so that settings and installed hooks keep working.
+The Claude Code hooks switch reads on only when the installed hook commands point at this install's
+`codenotch-hook.exe`; after moving or reinstalling the app it reads off, and switching it on repairs them.
 
 ## License
 

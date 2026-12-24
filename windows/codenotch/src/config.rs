@@ -36,6 +36,15 @@ pub fn shown_providers<'a>(present: &[&'a str], slots: &[TraySlot]) -> Vec<&'a s
     if picked.is_empty() { present.to_vec() } else { picked }
 }
 
+/// A ChatGPT account under `~/.codex*`: its folder's id and whether it is read. No name or
+/// address is stored.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CodexProfileConfig {
+    pub id: String,
+    #[serde(default = "yes")]
+    pub enabled: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClaudeProfileConfig {
     pub id: String,
@@ -51,6 +60,11 @@ pub struct ClaudeProfileConfig {
 pub struct Config {
     #[serde(default)]
     pub claude_profiles: Vec<ClaudeProfileConfig>,
+    #[serde(default)]
+    pub codex_profiles: Vec<CodexProfileConfig>,
+    /// Several accounts of Claude or Codex share one ring
+    #[serde(default = "yes")]
+    pub one_ring_per_provider: bool,
     /// off | left | right; an owned child window on the primary Windows taskbar.
     #[serde(default = "default_taskbar_mode")]
     pub taskbar_mode: String,
@@ -189,6 +203,9 @@ pub struct Config {
     /// Mac's usage pace setting. Off by default, as on the Mac.
     #[serde(default)]
     pub show_usage_pace: bool,
+    /// Set once a config has left the old SSAA default, see `leave_old_antialias_default`.
+    #[serde(default)]
+    pub antialias_off_by_default: bool,
     #[serde(default = "default_antialias")]
     pub antialias: String,
     #[serde(default = "default_antialias_border")]
@@ -351,14 +368,14 @@ pub fn deepseek_display_or_default(value: &str) -> String {
 }
 
 pub fn default_antialias() -> String {
-    "ssaa".into()
+    "off".into()
 }
 #[allow(dead_code)]
 pub fn antialias_or_default(value: &str) -> String {
     antialias_border_or_default(value)
 }
 pub fn default_antialias_border() -> String {
-    "ssaa".into()
+    "off".into()
 }
 pub fn antialias_border_or_default(value: &str) -> String {
     match value {
@@ -367,7 +384,24 @@ pub fn antialias_border_or_default(value: &str) -> String {
     }
 }
 pub fn default_antialias_internal() -> String {
-    "ssaa".into()
+    "off".into()
+}
+/// The default before 1.31.0, which blurred the rings behind an SVG filter and cost CPU the whole
+/// time an arc was turning.
+const OLD_DEFAULT_AA: &str = "ssaa";
+
+/// A config still holding the old default is moved to off, once: the marker it is saved with keeps
+/// SSAA picked afterwards.
+fn leave_old_antialias_default(cfg: &mut Config) {
+    if cfg.antialias_off_by_default {
+        return;
+    }
+    for mode in [&mut cfg.antialias_border, &mut cfg.antialias_internal] {
+        if *mode == OLD_DEFAULT_AA {
+            *mode = "off".into();
+        }
+    }
+    cfg.antialias_off_by_default = true;
 }
 pub fn antialias_internal_or_default(value: &str) -> String {
     match value {
@@ -418,6 +452,8 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             claude_profiles: Vec::new(),
+            codex_profiles: Vec::new(),
+            one_ring_per_provider: true,
             taskbar_mode: default_taskbar_mode(),
             port: default_port(),
             lang: default_lang(),
@@ -457,6 +493,7 @@ impl Default for Config {
             fold_for_full_screen: true,
             notch_shows_remaining: false,
             show_usage_pace: false,
+            antialias_off_by_default: false,
             antialias: default_antialias(),
             antialias_border: default_antialias_border(),
             antialias_internal: default_antialias_internal(),
@@ -554,7 +591,7 @@ pub fn load() -> Config {
         .as_deref()
         .and_then(|t| serde_json::from_str::<serde_json::Value>(t).ok())
         .is_some_and(|v| v.get("antialias_border").is_some());
-    if !has_split_aa && cfg.antialias != default_antialias() {
+    if !has_split_aa && cfg.antialias != OLD_DEFAULT_AA {
         cfg.antialias_border = cfg.antialias.clone();
         cfg.antialias_internal = match cfg.antialias.as_str() {
             "ultra" => "ultra".into(),
@@ -566,6 +603,7 @@ pub fn load() -> Config {
     }
     cfg.antialias_border = antialias_border_or_default(&cfg.antialias_border);
     cfg.antialias_internal = antialias_internal_or_default(&cfg.antialias_internal);
+    leave_old_antialias_default(&mut cfg);
     cfg.border_thickness = clamp_border_thickness(cfg.border_thickness);
     cfg.border_color = border_color_or_default(&cfg.border_color);
     cfg.border_opacity = clamp_border_opacity(cfg.border_opacity);
@@ -930,14 +968,29 @@ mod tests {
     fn antialias_options_include_ssaa8x_and_ultra() {
         assert_eq!(antialias_border_or_default("ssaa8x"), "ssaa8x");
         assert_eq!(antialias_border_or_default("ultra"), "ultra");
-        assert_eq!(antialias_border_or_default("invalid"), "ssaa");
+        assert_eq!(antialias_border_or_default("invalid"), "off");
         assert_eq!(antialias_internal_or_default("ssaa8x"), "ssaa8x");
         assert_eq!(antialias_internal_or_default("ultra"), "ultra");
-        assert_eq!(antialias_internal_or_default("vector"), "ssaa");
+        assert_eq!(antialias_internal_or_default("vector"), "off");
         let def = Config::default();
-        assert_eq!(def.antialias_border, "ssaa");
-        assert_eq!(def.antialias_internal, "ssaa");
+        assert_eq!(def.antialias_border, "off");
+        assert_eq!(def.antialias_internal, "off");
         assert!((def.border_thickness - 2.5).abs() < 1e-6);
         assert!((def.border_opacity - 0.15).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_old_antialias_default_is_left_once_and_a_later_choice_stays() {
+        use super::leave_old_antialias_default;
+        let migrated = |json: &str| {
+            let mut cfg: Config = serde_json::from_str(json).unwrap();
+            leave_old_antialias_default(&mut cfg);
+            (cfg.antialias_border, cfg.antialias_internal)
+        };
+        let both = |v: &str| (v.to_string(), v.to_string());
+        assert_eq!(migrated(r#"{"antialias_border":"ssaa","antialias_internal":"ssaa"}"#), both("off"));
+        assert_eq!(migrated(r#"{"antialias_border":"ultra","antialias_internal":"ultra"}"#), both("ultra"));
+        assert_eq!(migrated(r#"{"antialias_off_by_default":true,"antialias_border":"ssaa","antialias_internal":"ssaa"}"#), both("ssaa"));
+        assert_eq!(migrated("{}"), both("off"));
     }
 }

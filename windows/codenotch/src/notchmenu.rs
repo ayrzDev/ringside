@@ -27,6 +27,7 @@ pub fn show_notch_menu(window: Window, provider: Option<String>) -> Result<(), S
     );
     let page = provider
         .as_deref()
+        .map(crate::grouping::provider_of)
         .and_then(|p| crate::provider_page(p).map(|(_, host)| (p, host)));
     if let Some((id, host)) = page {
         let open = MenuItemBuilder::with_id(

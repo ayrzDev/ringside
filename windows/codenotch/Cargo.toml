@@ -1,6 +1,6 @@
 [package]
 name = "codenotch"
-version = "1.30.0"
+version = "1.31.0"
 edition = "2021"
 description = "Ringside for Windows — usage notch for Claude, Codex, Cursor and Antigravity"
 license = "MIT"

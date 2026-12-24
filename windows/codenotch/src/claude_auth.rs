@@ -58,7 +58,7 @@ const LOGIN_SH: &str = "echo 'Complete sign-in in your browser. Paste any code i
 /// `-e` is understood by all of these; the Debian alternative comes first so the user's own
 /// choice wins.
 #[cfg(not(windows))]
-fn terminal_emulator() -> Option<std::path::PathBuf> {
+pub(crate) fn terminal_emulator() -> Option<std::path::PathBuf> {
     const CANDIDATES: [&str; 8] = [
         "x-terminal-emulator",
         "gnome-terminal",
@@ -136,7 +136,7 @@ fn terminate(child: &mut Child) {
     let _ = child.wait();
 }
 
-fn wait_child(child: &mut Child, timeout: Duration) -> bool {
+pub(crate) fn wait_child(child: &mut Child, timeout: Duration) -> bool {
     let deadline = Instant::now() + timeout;
     loop {
         match child.try_wait() {

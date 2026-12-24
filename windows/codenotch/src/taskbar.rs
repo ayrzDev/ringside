@@ -80,7 +80,7 @@ fn strip_geometry(app: &AppHandle) -> Option<StripGeometry> {
 
 #[cfg(windows)]
 fn native_frame(app: &AppHandle) -> crate::taskbar_model::Frame {
-    let items = get_taskbar_items(app.clone());
+    let items = strip_items(app);
     let cfg = app.state::<AppState>().cfg.lock().unwrap().clone();
     crate::taskbar_model::from_items(&items,crate::resolved_theme(app) != "light",&cfg)
 }
@@ -170,11 +170,51 @@ pub fn get_taskbar_items(app: AppHandle) -> Vec<Item> {
     for id in NOTCH_ORDER {
         if !cfg.notch_slots.is_empty() && !cfg.notch_slots.iter().any(|s| s.provider == id) { continue; }
         let snapshot = crate::snapshot_of(&app, id);
+        if id == "codex" && !snapshot.accounts.is_empty() {
+            for a in &snapshot.accounts {
+                let cell = crate::codex_accounts::cell_id(&a.id);
+                let snapshot = UsageSnapshot { status: a.status.clone(), windows: a.windows.clone(), fetched_at: a.fetched_at,
+                    note: a.note.clone(), backoff_until: a.backoff_until, ..Default::default() };
+                let headline_id = crate::ring_window("codex", &snapshot.windows, "automatic", "gemini").map(|w| w.id.clone());
+                let work_state = crate::taskbar_activity::work_state(&app, "codex", Some(&cell));
+                items.push(Item { id: cell, headline_id, work_state, name: a.name.clone(), provider: "codex".into(), snapshot });
+            }
+            continue;
+        }
         if snapshot.status == "absent" { continue; }
         let headline_id = crate::ring_window(id, &snapshot.windows, &cfg.antigravity_limit, &cfg.antigravity_model).map(|w| w.id.clone());
         if (id == "mistral" || id == "workbuddy") && headline_id.is_none() { continue; }
         let work_state = crate::taskbar_activity::work_state(&app, id, None);
         items.push(Item { id: id.into(), headline_id, work_state, name: crate::provider_label(id).into(), provider: id.into(), snapshot });
+    }
+    items
+}
+
+/// The strip's cells: `get_taskbar_items`, with a provider's accounts behind one where the notch
+/// shows them so. The details window keeps every account.
+pub(crate) fn strip_items(app: &AppHandle) -> Vec<Item> {
+    let items = get_taskbar_items(app.clone());
+    if !app.state::<AppState>().cfg.lock().unwrap().one_ring_per_provider { return items; }
+    grouped_items(items, &crate::grouping::groups(app))
+}
+
+/// Each group's cells become one, where its first stood: the reading of the account to use next,
+/// and the most urgent thing any of them is doing.
+fn grouped_items(mut items: Vec<Item>, groups: &[crate::grouping::Group]) -> Vec<Item> {
+    for group in groups {
+        let of = |item: &Item| item.provider == group.provider;
+        let Some(at) = items.iter().position(of) else { continue };
+        let Some(best) = group.accounts.first() else { continue };
+        let busiest = ["waiting", "busy"].into_iter()
+            .find(|state| items.iter().any(|i| of(i) && i.work_state == *state)).unwrap_or("idle");
+        let member = &best.member;
+        let snapshot = UsageSnapshot { status: member.status.clone(), windows: member.windows.clone(),
+            fetched_at: member.fetched_at, note: member.note.clone(), backoff_until: member.backoff_until, ..Default::default() };
+        let headline_id = crate::ring_window(&group.provider, &snapshot.windows, "automatic", "gemini").map(|w| w.id.clone());
+        let cell = Item { id: format!("group:{}", group.provider), name: crate::provider_label(&group.provider).into(),
+            provider: group.provider.clone(), headline_id, work_state: busiest.into(), snapshot };
+        items.retain(|i| !of(i));
+        items.insert(at, cell);
     }
     items
 }
@@ -209,7 +249,7 @@ pub fn show_taskbar_hover(app: AppHandle, id: String, anchor_x: f64, anchor_widt
     if !anchor_x.is_finite() || !anchor_width.is_finite() || anchor_width <= 0.0 {
         return Err("Invalid taskbar hover anchor".into());
     }
-    if !get_taskbar_items(app.clone()).iter().any(|item| item.id == id) {
+    if !strip_items(&app).iter().any(|item| item.id == id) {
         return Err("Unknown taskbar account".into());
     }
     let epoch = {
@@ -879,8 +919,11 @@ mod native {
             last_foreground = foreground.0 as isize;
             let reassert = foreground_changed || now >= next_z_check;
             if reassert { next_z_check = now + Duration::from_secs(1); }
-            let cfg = app.state::<AppState>().cfg.lock().unwrap().clone();
-            let enabled = cfg.taskbar_mode != "off";
+            let (enabled, right) = {
+                let state = app.state::<AppState>();
+                let cfg = state.cfg.lock().unwrap();
+                (cfg.taskbar_mode != "off", cfg.taskbar_mode == "right")
+            };
             if !enabled {
                 // An already queued frame can be discarded while disabled. Force
                 // a fresh one when enabled again, even if provider data is unchanged.
@@ -925,7 +968,7 @@ mod native {
                 // The strip is as wide as its cells, so a figure gaining a digit resizes it. That
                 // rereads the free space but keeps the position it had until the reading is in.
                 let wanted = if wanted_width > 0 { wanted_width } else { (100.0 * scale) as i32 };
-                let key = (bar.0 as isize, bounds, cfg.taskbar_mode == "right", scale.to_bits(), generation);
+                let key = (bar.0 as isize, bounds, right, scale.to_bits(), generation);
                 if last_wanted != wanted { last_wanted = wanted; next_layout_read = now; }
                 if layout_key != Some(key) {
                     layout_key = Some(key);
@@ -937,7 +980,7 @@ mod native {
                 }
                 if now >= next_layout_read {
                     if let Some(blocks) = occupied(&uia, bar, bounds, HWND(child_hwnd as _)) {
-                        let candidate = refresh_position(bounds, Some(&blocks), cached_position, cfg.taskbar_mode == "right",
+                        let candidate = refresh_position(bounds, Some(&blocks), cached_position, right,
                             wanted, (8.0 * scale) as i32, wanted.min((100.0 * scale) as i32));
                         last_verified = Some(now);
                         // Explorer may briefly report a complete but transitional layout during
@@ -1066,7 +1109,8 @@ mod native {
                     }
                 });
             }
-            std::thread::sleep(Duration::from_millis(150));
+            // With the rings in the notch there is nothing here to keep up with
+            std::thread::sleep(Duration::from_millis(if enabled { 150 } else { 500 }));
         }
     }
 }
@@ -1076,6 +1120,21 @@ mod tests {
     use super::*;
     const BAR: Rect = Rect { left:0, top:1040, right:1920, bottom:1080 };
     fn r(left:i32, right:i32) -> Rect { Rect { left, right, ..BAR } }
+    #[test]
+    fn a_groups_cells_become_one_where_the_first_stood() {
+        let item = |id: &str, provider: &str, work: &str| Item { id: id.into(), name: id.into(), provider: provider.into(),
+            headline_id: None, work_state: work.into(), snapshot: UsageSnapshot::default() };
+        let member = |id: &str, used: f64| crate::grouping::Member { id: id.into(), name: id.into(), status: "ok".into(),
+            windows: vec![crate::usage::LimitWindow { id: "primary".into(), used, ..Default::default() }], ..Default::default() };
+        let groups = [crate::grouping::group("codex", vec![member("codex", 0.9), member("codex@work", 0.2)], 0)];
+        let cells = grouped_items(vec![item("claude@default", "claude", "idle"), item("codex", "codex", "busy"),
+            item("codex@work", "codex", "waiting"), item("cursor", "cursor", "idle")], &groups);
+        assert_eq!(cells.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["claude@default", "group:codex", "cursor"]);
+        assert_eq!((cells[1].name.as_str(), cells[1].work_state.as_str(), cells[1].headline_id.as_deref()),
+            ("Codex", "waiting", Some("primary")));
+        assert_eq!(cells[1].snapshot.windows[0].used, 0.2);
+    }
+
     #[test]
     fn both_marked_areas_avoid_apps_and_system_tray() {
         let occupied = [r(700,1200), r(1720,1920)];

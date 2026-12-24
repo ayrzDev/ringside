@@ -140,7 +140,7 @@ impl ResetWatcher {
 /// wired into `codex.rs`, `cursor.rs`, `glm.rs`, `opencode.rs`, `grok.rs` and `antigravity.rs`.
 pub fn start(app: tauri::AppHandle) {
     std::thread::spawn(move || {
-        let mut watchers: HashMap<&'static str, ResetWatcher> = HashMap::new();
+        let mut watchers: HashMap<String, ResetWatcher> = HashMap::new();
         loop {
             let now = crate::now_ms();
             // Alerts only for the providers switched on in Settings, the ones the notch and the
@@ -149,8 +149,9 @@ pub fn start(app: tauri::AppHandle) {
             let shown = crate::tray::shown(&app);
             for &id in crate::TRAY_PROVIDER_IDS.iter() {
                 let snap = crate::snapshot_of(&app, id);
-                let watcher = watchers.entry(id).or_default();
-                let events = watcher.observe(id, &snap, now);
+                let events: Vec<ResetEvent> = per_account(id, snap).into_iter()
+                    .flat_map(|(key, snap)| watchers.entry(key).or_default().observe(id, &snap, now))
+                    .collect();
                 if !shown.contains(&id) {
                     continue;
                 }
@@ -161,6 +162,16 @@ pub fn start(app: tauri::AppHandle) {
             std::thread::sleep(std::time::Duration::from_secs(5));
         }
     });
+}
+
+/// One snapshot per account where a provider holds several, each watched on its own: in the
+/// provider's snapshot their windows sit under headings, which reads as sub-limits.
+fn per_account(id: &str, snap: UsageSnapshot) -> Vec<(String, UsageSnapshot)> {
+    if snap.accounts.is_empty() {
+        return vec![(id.to_string(), snap)];
+    }
+    snap.accounts.into_iter().map(|a| (format!("{id}@{}", a.id), UsageSnapshot {
+        status: a.status, windows: a.windows, fetched_at: a.fetched_at, ..Default::default() })).collect()
 }
 
 #[cfg(test)]
@@ -175,6 +186,18 @@ mod tests {
 
     fn snapshot(at: u64, windows: Vec<LimitWindow>) -> UsageSnapshot {
         UsageSnapshot { status: "ok".into(), fetched_at: at, windows, ..Default::default() }
+    }
+
+    #[test]
+    fn each_account_is_watched_on_its_own() {
+        let account = |id: &str, used| crate::usage::ClaudeAccountUsage { id: id.into(), status: "ok".into(),
+            fetched_at: NOW, windows: vec![window("primary", used, None)], ..Default::default() };
+        let mut all = snapshot(NOW, vec![window("primary", 0.1, None)]);
+        all.accounts = vec![account("default", 0.1), account("work", 0.9)];
+        let split = per_account("codex", all);
+        assert_eq!(split.iter().map(|(k, s)| (k.as_str(), s.windows[0].used)).collect::<Vec<_>>(),
+            [("codex@default", 0.1), ("codex@work", 0.9)]);
+        assert_eq!(per_account("cursor", snapshot(NOW, vec![]))[0].0, "cursor");
     }
 
     #[test]

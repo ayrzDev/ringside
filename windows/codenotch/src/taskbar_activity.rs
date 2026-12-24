@@ -70,9 +70,9 @@ fn claude_state(sessions: &[Session], account: &str, owners: &SessionOwners) -> 
     if busy { "busy" } else { "idle" }
 }
 
-fn provider_state(activities: &[Activity], provider: &str) -> &'static str {
+fn provider_state(activities: &[Activity], provider: &str, account: Option<&str>) -> &'static str {
     let mut busy = false;
-    for activity in activities.iter().filter(|a| a.provider == provider) {
+    for activity in activities.iter().filter(|a| a.provider == provider && account.is_none_or(|id| a.account == id)) {
         if activity.state == "waiting" { return "waiting"; }
         if activity.state == "busy" { busy = true; }
     }
@@ -87,7 +87,7 @@ pub fn work_state(app: &AppHandle, provider: &str, account_id: Option<&str>) -> 
         claude_state(&sessions, account_id.unwrap_or("default"), &owners).into()
     } else {
         let activities = st.activity.lock().unwrap();
-        provider_state(&activities, provider).into()
+        provider_state(&activities, provider, account_id).into()
     }
 }
 
@@ -99,6 +99,18 @@ fn refresh_allowed(auth_busy: bool, backoff_until: u64, now: u64) -> bool {
 /// waiting out its own rate limit or minimum interval; clicking never clears these protections.
 #[tauri::command]
 pub fn refresh_taskbar_item(app: AppHandle, id: String) -> Result<bool, String> {
+    // A group's ring asks every account behind it; each keeps its own floor.
+    if id == "group:claude" {
+        let cfg = app.state::<AppState>().cfg.lock().unwrap().clone();
+        let mut coming = false;
+        for p in crate::claude_accounts::profiles(&cfg).into_iter().filter(|p| p.enabled) {
+            coming |= refresh_taskbar_item(app.clone(), format!("claude@{}", p.id))?;
+        }
+        return Ok(coming);
+    }
+    if crate::grouping::provider_of(&id) == "codex" {
+        return Ok(crate::refresh_provider(&app, "codex"));
+    }
     if let Some(account_id) = id.strip_prefix("claude@") {
         let st = app.state::<AppState>();
         let cfg = st.cfg.lock().unwrap().clone();
@@ -171,11 +183,17 @@ mod tests {
     #[test]
     fn provider_activity_and_account_backoff_remain_isolated() {
         let activity = |provider: &str, state: &str| Activity { provider: provider.into(), state: state.into(),
-            name: String::new(), detail: String::new(), since: 0 };
+            name: String::new(), detail: String::new(), since: 0, account: String::new() };
         let activities = vec![activity("claude", "waiting"), activity("codex", "busy"), activity("cursor", "waiting")];
-        assert_eq!(provider_state(&activities, "codex"), "busy");
-        assert_eq!(provider_state(&activities, "cursor"), "waiting");
-        assert_eq!(provider_state(&activities, "gemini"), "idle");
+        assert_eq!(provider_state(&activities, "codex", None), "busy");
+        assert_eq!(provider_state(&activities, "cursor", None), "waiting");
+        assert_eq!(provider_state(&activities, "gemini", None), "idle");
+        let mut work = activity("codex", "waiting");
+        work.account = "codex@work".into();
+        let two = [activity("codex", "busy"), work];
+        assert_eq!(provider_state(&two, "codex", None), "waiting");
+        assert_eq!(provider_state(&two, "codex", Some("codex@work")), "waiting");
+        assert_eq!(provider_state(&two, "codex", Some("codex@other")), "idle");
         assert!(!refresh_allowed(false, 200, 100));
         assert!(refresh_allowed(false, 0, 100), "another account's deadline cannot block this account");
         assert!(!refresh_allowed(true, 0, 100), "authentication still owns the credential");

@@ -20,10 +20,11 @@
 //!   - OpenCode: `time_updated` on a non-idle `session_v2` row in opencode.db, touched within the
 //!     last 2 minutes = working; the card names the session, its model and its recorded cost.
 //!
-//! Polled every 2 s (upstream cadence), broadcast only on change. Cost discipline: database
+//! Polled every 2 s while something is working and every 10 s otherwise (a hook event returns it to
+//! 2 s at once), broadcast only on change. Cost discipline: database
 //! connections stay open, nothing is re-queried unless the file's mtime changed, the rollout tail
-//! is re-read only when its mtime changed, PowerShell runs only occasionally to find the network
-//! process pid, and the thread runs at lowered priority.
+//! is re-read only when its mtime changed, PowerShell runs only when the set of claude.exe processes
+//! changes and the network process is not known, and the thread runs at lowered priority.
 
 use crate::AppState;
 use serde::Serialize;
@@ -31,12 +32,49 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
 
 const INTERVAL: Duration = Duration::from_secs(2);
+const IDLE_INTERVAL: Duration = Duration::from_secs(10);
+/// How long after a hook event the probes stay quick, though they have seen nothing yet
+const HOOK_FAST: Duration = Duration::from_secs(30);
+const PRESENCE_EVERY: Duration = Duration::from_secs(60);
+
+static HOOK_AT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static THREAD: std::sync::OnceLock<std::thread::Thread> = std::sync::OnceLock::new();
+
+/// A hook event: something is happening, so look now and keep looking often.
+pub fn wake() {
+    HOOK_AT.store(now_ms(), std::sync::atomic::Ordering::Relaxed);
+    if let Some(thread) = THREAD.get() {
+        thread.unpark();
+    }
+}
+
+fn busy(found: bool, now: u64, hook_at: u64) -> bool {
+    found || now.saturating_sub(hook_at) < HOOK_FAST.as_millis() as u64
+}
+
+/// How long to sleep. A known Claude network process is sampled at the quick pace: reading its byte
+/// counters costs next to nothing, and a slower sample would be late seeing a reply stream.
+fn pace(busy: bool, claude_known: bool) -> Duration {
+    if busy || claude_known {
+        INTERVAL
+    } else {
+        IDLE_INTERVAL
+    }
+}
+
+/// Whether this tick reads every provider. The half second forgives a sleep that returns early.
+fn full_read_due(busy: bool, since_full: Duration) -> bool {
+    busy || since_full + Duration::from_millis(500) >= IDLE_INTERVAL
+}
 const ANTIGRAVITY_STALE_MS: u64 = 45_000;
 
 #[derive(Clone, Serialize, Debug, PartialEq)]
 pub struct Activity {
     /// Provider id other than claude: codex / cursor / gemini / opencode
     pub provider: String,
+    /// Which account's ring it belongs to (`codex@work`), empty where a provider has one
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub account: String,
     /// busy | waiting
     pub state: String,
     pub name: String,
@@ -115,28 +153,38 @@ impl DbCache {
 /// Everything the probe thread keeps between ticks
 struct Ctx {
     cursor: DbCache,
-    codex_turns: DbCache,
-    codex_names: Option<rusqlite::Connection>,
-    rollout_path: Option<std::path::PathBuf>,
-    rollout_checked_at: u64,
-    rollout_sig: u64,
-    rollout_last: Vec<Activity>,
+    codex: Vec<CodexWatch>,
+    codex_listed_at: u64,
     opencode: DbCache,
 }
 
 impl Ctx {
     fn new() -> Self {
-        let home = dirs::home_dir().unwrap_or_default();
         Self {
             cursor: DbCache::new(crate::cursor::store_url().unwrap_or_default()),
-            codex_turns: DbCache::new(home.join(".codex").join("thread_history_1.sqlite")),
-            codex_names: None,
-            rollout_path: None,
-            rollout_checked_at: 0,
-            rollout_sig: 0,
-            rollout_last: Vec::new(),
+            codex: Vec::new(),
+            codex_listed_at: 0,
             opencode: DbCache::new(crate::opencode::db_path().unwrap_or_default()),
         }
+    }
+}
+
+/// One Codex account's state, read from its own folder.
+struct CodexWatch {
+    cell: String,
+    dir: std::path::PathBuf,
+    turns: DbCache,
+    names: Option<rusqlite::Connection>,
+    rollout_path: Option<std::path::PathBuf>,
+    rollout_checked_at: u64,
+    rollout_sig: u64,
+    rollout_last: Vec<Activity>,
+}
+
+impl CodexWatch {
+    fn new(cell: String, dir: std::path::PathBuf) -> Self {
+        Self { turns: DbCache::new(dir.join("thread_history_1.sqlite")), cell, dir, names: None,
+            rollout_path: None, rollout_checked_at: 0, rollout_sig: 0, rollout_last: Vec::new() }
     }
 }
 
@@ -176,7 +224,7 @@ fn cursor_activity(ctx: &mut Ctx) -> Vec<Activity> {
                 .map(|ms| ms as u64)
                 .unwrap_or_else(now_ms);
             out.push(Activity {
-                provider: "cursor".into(),
+                provider: "cursor".into(), account: String::new(),
                 state: state.into(),
                 name: v.get("name").and_then(|x| x.as_str()).unwrap_or("Untitled chat").to_string(),
                 detail: if blocked {
@@ -257,13 +305,13 @@ fn codex_last_step(text: &str) -> Option<(CodexStep, u64)> {
 /// The app maintains this turn table itself, which is far more reliable than a file mtime. Guard
 /// against "inProgress forever after a crash": no new item for the thread in the last 10 minutes
 /// (`thread_items.created_at_ms`) while the turn started more than 2 minutes ago → treated as stale.
-fn codex_turns_in_progress(ctx: &mut Ctx) -> Vec<Activity> {
+fn codex_turns_in_progress(ctx: &mut CodexWatch) -> Vec<Activity> {
     let now = now_ms();
-    if ctx.codex_names.is_none() {
-        ctx.codex_names = dirs::home_dir().and_then(|h| open_ro(&h.join(".codex").join("state_5.sqlite")));
+    if ctx.names.is_none() {
+        ctx.names = open_ro(&ctx.dir.join("state_5.sqlite"));
     }
-    let names = ctx.codex_names.as_ref();
-    ctx.codex_turns.refresh(|conn| {
+    let names = ctx.names.as_ref();
+    ctx.turns.refresh(|conn| {
         let mut stmt = conn
             .prepare("SELECT thread_id, started_at FROM thread_turns WHERE status = 'inProgress' ORDER BY started_at DESC LIMIT 8")
             .ok()?;
@@ -312,7 +360,7 @@ fn codex_turns_in_progress(ctx: &mut Ctx) -> Vec<Activity> {
             let lt = last_type.unwrap_or_default().to_lowercase();
             let waiting = lt.contains("approval") || lt.contains("permission") || lt.contains("request_user");
             out.push(Activity {
-                provider: "codex".into(),
+                provider: "codex".into(), account: String::new(),
                 state: if waiting { "waiting" } else { "busy" }.into(),
                 name,
                 detail: if waiting { "needs your input".into() } else { "Working".into() },
@@ -324,6 +372,24 @@ fn codex_turns_in_progress(ctx: &mut Ctx) -> Vec<Activity> {
 }
 
 fn codex_activity(ctx: &mut Ctx) -> Vec<Activity> {
+    let now = now_ms();
+    if now.saturating_sub(ctx.codex_listed_at) > 30_000 {
+        ctx.codex_listed_at = now;
+        let accounts = crate::codex_accounts::active(&crate::config::load());
+        ctx.codex.retain(|w| accounts.iter().any(|a| a.dir == w.dir));
+        for a in accounts {
+            if !ctx.codex.iter().any(|w| w.dir == a.dir) {
+                ctx.codex.push(CodexWatch::new(a.cell(), a.dir));
+            }
+        }
+    }
+    ctx.codex.iter_mut().flat_map(|watch| {
+        let cell = watch.cell.clone();
+        account_activity(watch).into_iter().map(move |a| Activity { account: cell.clone(), ..a })
+    }).collect()
+}
+
+fn account_activity(ctx: &mut CodexWatch) -> Vec<Activity> {
     // 1. The desktop app's real state
     let turns = codex_turns_in_progress(ctx);
     if !turns.is_empty() {
@@ -333,7 +399,7 @@ fn codex_activity(ctx: &mut Ctx) -> Vec<Activity> {
     let now = now_ms();
     if now.saturating_sub(ctx.rollout_checked_at) > 30_000 || ctx.rollout_path.is_none() {
         ctx.rollout_checked_at = now;
-        ctx.rollout_path = crate::codex::newest_rollout();
+        ctx.rollout_path = crate::codex::newest_rollout_in(&ctx.dir);
     }
     let Some(p) = ctx.rollout_path.clone() else { return vec![] };
     let mtime = mtime_ms(&p).unwrap_or(0);
@@ -359,7 +425,7 @@ fn codex_activity(ctx: &mut Ctx) -> Vec<Activity> {
                 CodexStep::Aborted => false,
             };
             if busy {
-                ctx.rollout_last = vec![Activity { provider: "codex".into(), state: "busy".into(), name: "Codex".into(), detail: "Working".into(), since: at }];
+                ctx.rollout_last = vec![Activity { provider: "codex".into(), account: String::new(), state: "busy".into(), name: "Codex".into(), detail: "Working".into(), since: at }];
             }
         }
     }
@@ -389,26 +455,61 @@ static CLAUDE_HITS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32:
 /// GPU/renderer processes (driver calls count as Other too) stays out. Found once and cached;
 /// looked up again when the process disappears or every 5 minutes. The command line comes from
 /// PowerShell, so that cost is paid only on a lookup.
-static CLAUDE_NET_PID: std::sync::Mutex<(u32, u64)> = std::sync::Mutex::new((0, 0));
+/// Asking for the command lines again is worth it only when there are claude.exe processes and they
+/// are not the ones already asked about. Both lists are sorted.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn needs_query(asked: &[u32], running: &[u32]) -> bool {
+    !running.is_empty() && asked != running
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+struct NetProcess {
+    /// 0 while unknown
+    pid: u32,
+    asked: Vec<u32>,
+    looked_at: u64,
+}
+
+static CLAUDE_NET: std::sync::Mutex<NetProcess> = std::sync::Mutex::new(NetProcess { pid: 0, asked: Vec::new(), looked_at: 0 });
+
+fn claude_net_known() -> bool {
+    CLAUDE_NET.lock().unwrap().pid != 0
+}
 
 #[cfg(windows)]
-fn claude_net_pid(maps: &crate::focus::ProcMaps) -> Option<u32> {
-    let now = now_ms();
-    {
-        let g = CLAUDE_NET_PID.lock().unwrap();
-        let (pid, at) = *g;
-        if pid != 0 && maps.name.get(&pid).map(|n| n == "claude.exe").unwrap_or(false) && now.saturating_sub(at) < 5 * 60_000 {
-            return Some(pid);
-        }
-        // Cache a miss for 60 s too: otherwise a PowerShell run every 2 s (a few hundred ms of CPU each) becomes the next source of lag
-        if pid == 0 && at != 0 && now.saturating_sub(at) < 60_000 {
-            return None;
-        }
-        // Claude desktop is not running at all: no need for PowerShell
-        if !maps.name.values().any(|n| n == "claude.exe") {
-            return None;
-        }
+fn is_claude_exe(pid: u32) -> bool {
+    use windows::core::PWSTR;
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION};
+    let mut path = [0u16; 1024];
+    let mut size = path.len() as u32;
+    unsafe {
+        let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return false };
+        let read = QueryFullProcessImageNameW(process, PROCESS_NAME_FORMAT(0), PWSTR(path.as_mut_ptr()), &mut size).is_ok();
+        let _ = CloseHandle(process);
+        read && String::from_utf16_lossy(&path[..size as usize]).to_ascii_lowercase().ends_with("\\claude.exe")
     }
+}
+
+#[cfg(windows)]
+fn claude_net_pid() -> Option<u32> {
+    let now = now_ms();
+    let mut net = CLAUDE_NET.lock().unwrap();
+    if net.pid != 0 && is_claude_exe(net.pid) {
+        return Some(net.pid);
+    }
+    net.pid = 0;
+    // A snapshot of every process, so no oftener than the idle pace
+    if now.saturating_sub(net.looked_at) + 500 < IDLE_INTERVAL.as_millis() as u64 {
+        return None;
+    }
+    net.looked_at = now;
+    let mut running: Vec<u32> = crate::focus::proc_maps().name.into_iter().filter(|(_, n)| n == "claude.exe").map(|(pid, _)| pid).collect();
+    running.sort_unstable();
+    if !needs_query(&net.asked, &running) {
+        return None;
+    }
+    net.asked = running;
     let mut cmd = std::process::Command::new("powershell");
     cmd.args([
         "-NoProfile",
@@ -419,14 +520,8 @@ fn claude_net_pid(maps: &crate::focus::ProcMaps) -> Option<u32> {
     cmd.stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null());
     use std::os::windows::process::CommandExt;
     cmd.creation_flags(0x0800_0000);
-    let pid: u32 = match cmd.output().ok().and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse().ok()) {
-        Some(p) => p,
-        None => {
-            *CLAUDE_NET_PID.lock().unwrap() = (0, now);
-            return None;
-        }
-    };
-    *CLAUDE_NET_PID.lock().unwrap() = (pid, now);
+    let pid: u32 = cmd.output().ok().and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse().ok())?;
+    net.pid = pid;
     crate::applog(&format!("claude net pid = {pid}"));
     Some(pid)
 }
@@ -435,30 +530,13 @@ fn claude_net_pid(maps: &crate::focus::ProcMaps) -> Option<u32> {
 fn claude_io_bytes() -> Option<(u64, u64)> {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{GetProcessIoCounters, OpenProcess, IO_COUNTERS, PROCESS_QUERY_LIMITED_INFORMATION};
-    let maps = crate::focus::proc_maps();
-    let net_pid = claude_net_pid(&maps)?;
-    let mut other = 0u64;
-    let mut read = 0u64;
-    let mut n = 0;
-    for pid in maps.name.keys() {
-        if *pid != net_pid {
-            continue;
-        }
-        unsafe {
-            let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, *pid) else { continue };
-            let mut io = IO_COUNTERS::default();
-            if GetProcessIoCounters(h, &mut io).is_ok() {
-                other = other.saturating_add(io.OtherTransferCount);
-                read = read.saturating_add(io.ReadTransferCount);
-                n += 1;
-            }
-            let _ = CloseHandle(h);
-        }
-    }
-    if n == 0 {
-        None
-    } else {
-        Some((other, read))
+    let pid = claude_net_pid()?;
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let mut io = IO_COUNTERS::default();
+        let read = GetProcessIoCounters(h, &mut io).is_ok();
+        let _ = CloseHandle(h);
+        read.then_some((io.OtherTransferCount, io.ReadTransferCount))
     }
 }
 #[cfg(not(windows))]
@@ -493,7 +571,7 @@ fn claude_activity() -> Vec<Activity> {
     }
     let last = CLAUDE_LAST_ACTIVE.load(std::sync::atomic::Ordering::Relaxed);
     if last > 0 && now.saturating_sub(last) <= CLAUDE_HOLD_MS {
-        vec![Activity { provider: "claude".into(), state: "busy".into(), name: "Claude".into(), detail: "Streaming (network)".into(), since: last }]
+        vec![Activity { provider: "claude".into(), account: String::new(), state: "busy".into(), name: "Claude".into(), detail: "Streaming (network)".into(), since: last }]
     } else {
         vec![]
     }
@@ -515,7 +593,7 @@ fn antigravity_activity() -> Vec<Activity> {
     if now_ms().saturating_sub(at) > ANTIGRAVITY_STALE_MS {
         return vec![];
     }
-    vec![Activity { provider: "gemini".into(), state: "busy".into(), name: "Antigravity".into(), detail: "Working".into(), since: at }]
+    vec![Activity { provider: "gemini".into(), account: String::new(), state: "busy".into(), name: "Antigravity".into(), detail: "Working".into(), since: at }]
 }
 
 // ---------------- OpenCode ----------------
@@ -574,7 +652,7 @@ fn opencode_activity(ctx: &mut Ctx) -> Vec<Activity> {
                 (None, None) => "Working".into(),
             };
             out.push(Activity {
-                provider: "opencode".into(),
+                provider: "opencode".into(), account: String::new(),
                 state: "busy".into(),
                 name: title.unwrap_or_else(|| "Untitled session".into()),
                 detail,
@@ -589,6 +667,7 @@ fn opencode_activity(ctx: &mut Ctx) -> Vec<Activity> {
 
 #[derive(Clone, Copy, Default)]
 pub struct Presence {
+    claude: bool,
     cursor: bool,
     codex: bool,
     gemini: bool,
@@ -597,6 +676,7 @@ pub struct Presence {
 
 fn presence() -> Presence {
     Presence {
+        claude: true,
         cursor: crate::cursor::present(),
         codex: crate::codex::present(),
         gemini: crate::antigravity::present(),
@@ -604,9 +684,16 @@ fn presence() -> Presence {
     }
 }
 
+/// A provider switched off has no ring to animate, so it is not probed.
+fn shown(slots: &[String], id: &str) -> bool {
+    slots.is_empty() || slots.iter().any(|s| s == id)
+}
+
 fn read_all(p: Presence, ctx: &mut Ctx) -> Vec<Activity> {
     let mut all = Vec::new();
-    all.extend(claude_activity());
+    if p.claude {
+        all.extend(claude_activity());
+    }
     if p.cursor {
         all.extend(cursor_activity(ctx));
     }
@@ -670,17 +757,40 @@ pub fn lower_thread_priority() {}
 pub fn start(app: AppHandle) {
     std::thread::spawn(move || {
         lower_thread_priority(); // the probe always yields to foreground input
+        let _ = THREAD.set(std::thread::current());
         let mut ctx = Ctx::new();
         let mut last: Vec<Activity> = Vec::new();
-        let mut pres = presence();
-        let mut tick: u32 = 0;
+        let mut present = presence();
+        let mut present_at = std::time::Instant::now();
+        let mut full_at: Option<std::time::Instant> = None;
         loop {
-            // Presence checks (finding the exe, reading credentials) once a minute are plenty; the 2 s tick does only stats and a query
-            if tick.is_multiple_of(30) {
-                pres = presence();
+            let slots: Vec<String> = {
+                let st = app.state::<AppState>();
+                let cfg = st.cfg.lock().unwrap();
+                cfg.notch_slots.iter().map(|s| s.provider.clone()).collect()
+            };
+            // Presence checks (finding the exe, reading credentials) once a minute are plenty
+            if present_at.elapsed() >= PRESENCE_EVERY {
+                present = presence();
+                present_at = std::time::Instant::now();
             }
-            tick = tick.wrapping_add(1);
-            let found = read_all(pres, &mut ctx);
+            let on = Presence {
+                claude: present.claude && shown(&slots, "claude"),
+                cursor: present.cursor && shown(&slots, "cursor"),
+                codex: present.codex && shown(&slots, "codex"),
+                gemini: present.gemini && shown(&slots, "gemini"),
+                opencode: present.opencode && shown(&slots, "opencode"),
+            };
+            let quick = busy(!last.is_empty(), now_ms(), HOOK_AT.load(std::sync::atomic::Ordering::Relaxed));
+            // Between full reads only Claude's byte counters are looked at; nothing else was working
+            let found = if full_at.is_none_or(|at| full_read_due(quick, at.elapsed())) {
+                full_at = Some(std::time::Instant::now());
+                read_all(on, &mut ctx)
+            } else if on.claude {
+                claude_activity()
+            } else {
+                Vec::new()
+            };
             if found != last {
                 // Log the first 20 state changes (with the Codex raw material) so thresholds can be calibrated
                 static LOGGED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -694,7 +804,8 @@ pub fn start(app: AppHandle) {
                 }
                 let _ = app.emit("activity", &found);
             }
-            std::thread::sleep(INTERVAL);
+            let quick = busy(!last.is_empty(), now_ms(), HOOK_AT.load(std::sync::atomic::Ordering::Relaxed));
+            std::thread::park_timeout(pace(quick, on.claude && claude_net_known()));
         }
     });
 }
@@ -702,6 +813,35 @@ pub fn start(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_probes_slow_down_only_when_nothing_is_happening() {
+        let now = 1_000_000;
+        assert!(busy(true, now, 0));
+        assert!(busy(false, now, now - 29_000), "a hook event just now");
+        assert!(!busy(false, now, now - 31_000));
+        assert_eq!(pace(false, false), IDLE_INTERVAL);
+        assert_eq!(pace(true, false), INTERVAL);
+        assert_eq!(pace(false, true), INTERVAL, "the byte counters are cheap and must not be late");
+        assert!(full_read_due(true, Duration::ZERO));
+        assert!(!full_read_due(false, Duration::from_secs(2)));
+        assert!(full_read_due(false, Duration::from_millis(9_600)));
+    }
+
+    #[test]
+    fn command_lines_are_asked_for_only_when_the_claude_processes_change() {
+        assert!(!needs_query(&[], &[]));
+        assert!(needs_query(&[], &[4, 8]));
+        assert!(!needs_query(&[4, 8], &[4, 8]));
+        assert!(needs_query(&[4, 8], &[4, 9]));
+    }
+
+    #[test]
+    fn a_provider_switched_off_is_not_probed() {
+        assert!(shown(&[], "codex"));
+        assert!(shown(&["codex".into()], "codex"));
+        assert!(!shown(&["claude".into()], "codex"));
+    }
 
     fn temp_db(tag: &str, setup: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("cn-opencode-{}-{tag}", std::process::id()));

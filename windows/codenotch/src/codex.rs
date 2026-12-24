@@ -28,9 +28,15 @@
 //!
 //! Credentials are borrowed, never managed: the numbers come from Codex's own sign-in and Codex's
 //! own endpoint. No sign-in and no session history at all means absent (no cell is shown).
+//!
+//! Accounts, plural: `codex_accounts` lists `~/.codex` and every `~/.codex-<slug>`. Each is read from
+//! its own folder alone (sign-in, rollouts, and `CODEX_HOME` for the native client) with its own
+//! back-off, and they are published together as one snapshot.
 
-use crate::usage::{duration_from_seconds, LimitWindow, UsageSnapshot};
+use crate::codex_accounts::Profile;
+use crate::usage::{duration_from_seconds, ClaudeAccountUsage, LimitWindow, UsageSnapshot};
 use crate::AppState;
+use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -43,17 +49,22 @@ const ENDPOINT: &str = "https://chatgpt.com/backend-api/wham/usage";
 const BACKOFF_MIN_SECS: u64 = 60; // wait at least this long after a 429; Retry-After only raises it
 
 static REFRESH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// Retry deadline given by the server (ms epoch): neither a manual refresh nor a restart may bypass it
-static BACKOFF_UNTIL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-/// When the native client may be tried again after it came back with nothing.
-///
-/// `read_app_server` spawns `codex app-server` and waits on it. On a machine that has Codex
-/// installed but is signed out, that call fails every time, and the poll runs every five minutes —
-/// a hidden process, up to twenty seconds long, for as long as the app is open. The native read is
-/// a fallback for managed sign-ins `auth.json` cannot describe, not something worth paying for on
-/// every poll, so a failed attempt stands the path down for half an hour.
-static NATIVE_RETRY_AFTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 const NATIVE_STAND_DOWN_MS: u64 = 30 * 60 * 1000;
+
+/// What one account is waiting out.
+#[derive(Default)]
+struct Held {
+    /// Retry deadline given by the server (ms epoch): neither a manual refresh nor a restart may bypass it
+    backoff_until: u64,
+    /// When the native client may be tried again after it came back with nothing.
+    ///
+    /// `read_app_server` spawns `codex app-server` and waits on it. On a machine that has Codex
+    /// installed but is signed out, that call fails every time, and the poll runs every five minutes —
+    /// a hidden process, up to twenty seconds long, for as long as the app is open. The native read is
+    /// a fallback for managed sign-ins `auth.json` cannot describe, not something worth paying for on
+    /// every poll, so a failed attempt stands the path down for half an hour.
+    native_retry_after: u64,
+}
 
 pub fn request_refresh() {
     REFRESH.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -82,14 +93,25 @@ pub fn load_persisted() -> UsageSnapshot {
             if !s.windows.is_empty() {
                 s.status = "stale".into();
             }
-            BACKOFF_UNTIL.store(s.backoff_until, std::sync::atomic::Ordering::Relaxed);
+            for account in &mut s.accounts {
+                if !account.windows.is_empty() {
+                    account.status = "stale".into();
+                }
+            }
             s
         })
         .unwrap_or_default()
 }
 
+/// The reading as it is cached: without anyone's address.
+fn cached(s: &UsageSnapshot) -> UsageSnapshot {
+    let mut s = s.clone();
+    s.accounts.iter_mut().for_each(|a| a.address = None);
+    s
+}
+
 fn persist(s: &UsageSnapshot) {
-    if let Ok(t) = serde_json::to_string_pretty(s) {
+    if let Ok(t) = serde_json::to_string_pretty(&cached(s)) {
         let _ = std::fs::write(store_path(), t);
     }
 }
@@ -146,10 +168,6 @@ pub fn find_executable() -> Option<PathBuf> {
 
 // ---------------- Live: the usage endpoint ----------------
 
-fn auth_path() -> Option<PathBuf> {
-    codex_home().map(|h| h.join("auth.json"))
-}
-
 struct Credential {
     access_token: String,
     account_id: String,
@@ -160,15 +178,15 @@ struct Credential {
 }
 
 /// Second JWT segment (base64url) → claims. Used only for labels and a local expiry hint; nothing is verified here — that is the server's job
-fn jwt_claims(token: &str) -> Option<serde_json::Value> {
+pub(crate) fn jwt_claims(token: &str) -> Option<serde_json::Value> {
     let part = token.split('.').nth(1)?;
     let raw = crate::antigravity::b64_decode(part)?;
     serde_json::from_slice(&raw).ok()
 }
 
 /// Reads Codex's sign-in state; a missing file or missing field both mean "not signed in"
-fn load_credential() -> Option<Credential> {
-    let text = std::fs::read_to_string(auth_path()?).ok()?;
+fn load_credential(home: &Path) -> Option<Credential> {
+    let text = std::fs::read_to_string(home.join("auth.json")).ok()?;
     let v: serde_json::Value = serde_json::from_str(&text).ok()?;
     let tokens = v.get("tokens")?;
     let access_token = tokens.get("access_token")?.as_str()?.trim().to_string();
@@ -392,12 +410,13 @@ fn windows_from_usage(v: &serde_json::Value) -> Vec<LimitWindow> {
 
 // ---------------- Fallback: the rollout snapshot ----------------
 
-/// Creation dates do not indicate activity: resumed threads keep their original directory.
+/// The default account's newest session log, for the diagnostics.
 pub fn newest_rollout() -> Option<PathBuf> {
     newest_rollout_in(&codex_home()?)
 }
 
-fn newest_rollout_in(home: &Path) -> Option<PathBuf> {
+/// Creation dates do not indicate activity: resumed threads keep their original directory.
+pub(crate) fn newest_rollout_in(home: &Path) -> Option<PathBuf> {
     indexed_rollout(&home.join("state_5.sqlite"))
         .or_else(|| newest_recent_rollout(&home.join("sessions")))
 }
@@ -644,10 +663,23 @@ fn app_server_snapshot(result: &serde_json::Value) -> Option<UsageSnapshot> {
         note: "via Codex app-server".into(), ..Default::default() })
 }
 
-fn read_app_server() -> Option<UsageSnapshot> {
+/// The CLI a sign-in runs: the installed one, else the desktop app's.
+pub(crate) fn login_cli() -> Option<PathBuf> {
+    find_executable().or_else(native_codex)
+}
+
+fn read_app_server(home: &Path, is_default: bool) -> Option<UsageSnapshot> {
     use std::io::{BufRead, BufReader, Write};
     use std::process::{Command, Stdio};
     let mut command = Command::new(native_codex()?);
+    let inherited = std::env::var_os("CODEX_HOME").filter(|v| !v.is_empty()).map(PathBuf::from);
+    if let Some(dir) = dirs::home_dir().and_then(|h| crate::codex_accounts::child_home(&h, home, is_default, inherited.as_deref())) {
+        command.env("CODEX_HOME", dir);
+    }
+    if !is_default {
+        // Where its sign-in was put: see `codex_accounts`.
+        command.args(["-c", "cli_auth_credentials_store=file"]);
+    }
     command.arg("app-server").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
     #[cfg(windows)]
     { use std::os::windows::process::CommandExt; command.creation_flags(0x0800_0000); }
@@ -687,26 +719,33 @@ fn read_app_server() -> Option<UsageSnapshot> {
 
 /// Is Codex present on this machine (CLI installed, signed in, or has had sessions)? If not, no cell is shown
 pub fn present() -> bool {
-    native_codex().is_some()
+    // The files first: looking for the executables walks several install folders
+    codex_home().map(|h| h.join("auth.json").is_file() || h.join("sessions").is_dir()).unwrap_or(false)
+        || native_codex().is_some()
         || find_executable().is_some()
-        || auth_path().map(|p| p.is_file()).unwrap_or(false)
-        || codex_home().map(|h| h.join("sessions").is_dir()).unwrap_or(false)
 }
 
-fn read_once() -> UsageSnapshot {
+fn read_once(account: &Profile, held: &mut Held) -> UsageSnapshot {
+    let home = account.dir.as_path();
     let mut snap = UsageSnapshot::default();
+    // An added account without its sign-in file is signed out, whatever its folder still holds.
+    if !account.is_default() && !home.join("auth.json").is_file() {
+        snap.status = "needsAuth".into();
+        snap.note = "Signed out — sign in again from Settings".into();
+        return snap;
+    }
     // Note attached to the fallback reading when the live read failed; needs_auth picks the empty state when there is no fallback either
     let mut live_note: Option<String> = None;
     let mut needs_auth = false;
-    let held_until = BACKOFF_UNTIL.load(std::sync::atomic::Ordering::Relaxed);
+    let held_until = held.backoff_until;
     let now = now_ms();
     if held_until > now {
         snap.backoff_until = held_until;
         live_note = Some(format!("Rate limited — retrying in {}s", (held_until - now) / 1000));
     } else {
-        match load_credential() {
+        match load_credential(home) {
             None => {
-                if auth_path().map(|p| p.is_file()).unwrap_or(false) {
+                if home.join("auth.json").is_file() {
                     crate::applog("codex: auth.json has no usable access_token/account_id, falling back to the rollout");
                 }
             }
@@ -715,7 +754,7 @@ fn read_once() -> UsageSnapshot {
                     let mut windows = windows_from_usage(&v);
                     if !windows.is_empty() {
                         if !windows.iter().any(|w| w.id == "secondary") {
-                            let rollout = newest_rollout().and_then(|p| tail_text(&p));
+                            let rollout = newest_rollout_in(home).and_then(|p| tail_text(&p));
                             merge_missing_secondary(&mut windows, rollout.as_deref(), now);
                         }
                         let plan = v.get("plan_type").and_then(|x| x.as_str()).map(String::from).or(cred.plan);
@@ -739,7 +778,7 @@ fn read_once() -> UsageSnapshot {
                 }
                 Err(LiveErr::RateLimited(secs)) => {
                     let until = now_ms() + secs * 1000;
-                    BACKOFF_UNTIL.store(until, std::sync::atomic::Ordering::Relaxed);
+                    held.backoff_until = until;
                     snap.backoff_until = until;
                     live_note = Some(format!("Rate limited — retrying in {secs}s"));
                     crate::applog(&format!("codex: usage endpoint returned 429, retrying in {secs}s"));
@@ -753,19 +792,14 @@ fn read_once() -> UsageSnapshot {
     }
     // Keep the no-process HTTP path first, and do not use a second transport to bypass
     // its Retry-After. The native client can handle managed sign-in that auth.json cannot.
-    if snap.backoff_until <= now_ms()
-        && NATIVE_RETRY_AFTER.load(std::sync::atomic::Ordering::Relaxed) <= now_ms()
-    {
-        match read_app_server() {
+    if snap.backoff_until <= now_ms() && held.native_retry_after <= now_ms() {
+        match read_app_server(home, account.is_default()) {
             Some(native) => return native,
-            None => NATIVE_RETRY_AFTER.store(
-                now_ms() + NATIVE_STAND_DOWN_MS,
-                std::sync::atomic::Ordering::Relaxed,
-            ),
+            None => held.native_retry_after = now_ms() + NATIVE_STAND_DOWN_MS,
         }
     }
     // Fallback: rollout
-    match newest_rollout().and_then(|p| tail_text(&p)).and_then(|t| snapshot_from_rollout(&t)) {
+    match newest_rollout_in(home).and_then(|p| tail_text(&p)).and_then(|t| snapshot_from_rollout(&t)) {
         Some((windows, recorded, plan)) => {
             let rec = recorded.unwrap_or(0);
             let fresh = rec > 0 && now_ms().saturating_sub(rec) <= CURRENT_FOR_MS;
@@ -781,9 +815,10 @@ fn read_once() -> UsageSnapshot {
             }
         }
         None => {
+            let there = !account.is_default() || present();
             snap.status = if needs_auth {
                 "needsAuth"
-            } else if present() {
+            } else if there {
                 "none"
             } else {
                 "absent"
@@ -791,12 +826,66 @@ fn read_once() -> UsageSnapshot {
             .into();
             snap.note = match live_note {
                 Some(n) => n,
-                None if present() => "Codex has not recorded a usage snapshot yet".into(),
+                None if there => "Codex has not recorded a usage snapshot yet".into(),
                 None => String::new(),
             };
         }
     }
     snap
+}
+
+/// Every account's reading as the one snapshot the app carries. A lone default account is published
+/// exactly as it always was. Past that, `accounts` holds each one, and `windows` all of them: the
+/// default's under their own ids and the others' under `id@slug`, headed by the account's name.
+fn aggregate(mut reads: Vec<(Profile, UsageSnapshot)>) -> UsageSnapshot {
+    if reads.len() == 1 && reads[0].0.is_default() {
+        return reads.remove(0).1;
+    }
+    if reads.is_empty() {
+        return UsageSnapshot { status: "absent".into(), ..Default::default() };
+    }
+    let rank = |s: &str| match s { "ok" => 0, "stale" => 1, "needsAuth" => 3, _ => 2 };
+    let several = reads.len() > 1;
+    let mut all = UsageSnapshot::default();
+    let mut notes = Vec::new();
+    let mut best = 4;
+    for (p, snap) in reads {
+        all.windows.extend(snap.windows.iter().cloned().map(|mut w| {
+            if several {
+                if !p.is_default() {
+                    w.id = format!("{}@{}", w.id, p.id);
+                }
+                w.group = Some(match w.group { Some(g) => format!("{} · {g}", p.name), None => p.name.clone() });
+            }
+            w
+        }));
+        all.fetched_at = all.fetched_at.max(snap.fetched_at);
+        if rank(&snap.status) < best {
+            best = rank(&snap.status);
+            all.status = snap.status.clone();
+        }
+        if !snap.note.is_empty() {
+            notes.push(if several { format!("{}: {}", p.name, snap.note) } else { snap.note.clone() });
+        }
+        // The soonest deadline is the one worth waking for
+        if snap.backoff_until > 0 && (all.backoff_until == 0 || snap.backoff_until < all.backoff_until) {
+            all.backoff_until = snap.backoff_until;
+        }
+        all.accounts.push(ClaudeAccountUsage { id: p.id, name: p.name, status: snap.status, note: snap.note,
+            fetched_at: snap.fetched_at, backoff_until: snap.backoff_until, address: p.address, plan: p.plan,
+            windows: snap.windows, ..Default::default() });
+    }
+    all.note = notes.join(" · ");
+    all
+}
+
+/// The deadlines a restart must honour, per account.
+fn held_from(saved: &UsageSnapshot) -> HashMap<String, Held> {
+    let of = |backoff_until| Held { backoff_until, ..Default::default() };
+    if saved.accounts.is_empty() {
+        return HashMap::from([("default".to_string(), of(saved.backoff_until))]);
+    }
+    saved.accounts.iter().map(|a| (a.id.clone(), of(a.backoff_until))).collect()
 }
 
 fn cap(s: &str) -> String {
@@ -814,51 +903,55 @@ fn broadcast(app: &AppHandle, snap: UsageSnapshot) {
     let _ = app.emit("codex", &snap);
 }
 
+/// Waits, waking early for a refresh.
+fn pause(secs: u64) {
+    for _ in 0..secs {
+        if REFRESH.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            break;
+        }
+        std::thread::sleep(Duration::from_secs(1));
+    }
+}
+
 pub fn start(app: AppHandle) {
     std::thread::spawn(move || {
-        {
+        let mut held = {
             let st = app.state::<AppState>();
             let snap = st.codex.lock().unwrap().clone();
             let _ = app.emit("codex", &snap);
-        }
-        if !present() {
-            broadcast(&app, UsageSnapshot { status: "absent".into(), ..Default::default() });
-            // Codex is not installed: look again every 10 minutes
-            loop {
-                for _ in 0..600 {
-                    if REFRESH.swap(false, std::sync::atomic::Ordering::Relaxed) {
-                        break;
-                    }
-                    std::thread::sleep(Duration::from_secs(1));
-                }
-                if present() {
-                    break;
-                }
-            }
-        }
+            held_from(&snap)
+        };
         loop {
-            let snap = read_once();
-            let hold = snap.backoff_until.saturating_sub(now_ms()) / 1000;
-            broadcast(&app, snap);
-            for _ in 0..POLL_SECS.max(hold) {
-                if REFRESH.swap(false, std::sync::atomic::Ordering::Relaxed) {
-                    break;
-                }
-                std::thread::sleep(Duration::from_secs(1));
+            let cfg = app.state::<AppState>().cfg.lock().unwrap().clone();
+            let accounts = crate::codex_accounts::active(&cfg);
+            if accounts.is_empty() {
+                // Codex is not installed, or every account is switched off: look again in 10 minutes
+                broadcast(&app, UsageSnapshot { status: "absent".into(), ..Default::default() });
+                pause(600);
+                continue;
             }
+            let reads: Vec<(Profile, UsageSnapshot)> = accounts.into_iter().map(|account| {
+                let snap = read_once(&account, held.entry(account.id.clone()).or_default());
+                (account, snap)
+            }).collect();
+            // One account's wait does not put off the others'.
+            let now = now_ms();
+            let hold = reads.iter().map(|(_, s)| s.backoff_until.saturating_sub(now) / 1000).min().unwrap_or(0);
+            broadcast(&app, aggregate(reads));
+            pause(POLL_SECS.max(hold));
         }
     });
 }
 
 /// For doctor: contains no secrets
 pub fn probe() -> String {
-    let auth = match load_credential() {
+    let auth = match codex_home().and_then(|h| load_credential(&h)) {
         Some(c) => format!(
             "auth.json usable{}{}",
             if c.expired { " (access_token expired)" } else { "" },
             c.plan.map(|p| format!(", plan={p}")).unwrap_or_default()
         ),
-        None if auth_path().map(|p| p.is_file()).unwrap_or(false) => "auth.json present but has no token".to_string(),
+        None if codex_home().is_some_and(|h| h.join("auth.json").is_file()) => "auth.json present but has no token".to_string(),
         None => "auth.json not found".to_string(),
     };
     let exe = find_executable();
@@ -881,6 +974,59 @@ pub fn probe() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn account(id: &str, dir: &Path) -> Profile {
+        let name = if id == "default" { "Codex".into() } else { format!("Codex ({id})") };
+        Profile { id: id.into(), name, dir: dir.to_path_buf(), enabled: true, address: Some(format!("{id}@example.com")),
+            plan: None, identity: None }
+    }
+
+    fn reading(used: f64, status: &str, backoff_until: u64) -> UsageSnapshot {
+        UsageSnapshot { status: status.into(), fetched_at: 5, backoff_until, windows: vec![
+            LimitWindow { id: "primary".into(), used, ..Default::default() },
+            LimitWindow { id: "spark".into(), used: 0.0, group: Some("Spark".into()), ..Default::default() }],
+            ..Default::default() }
+    }
+
+    #[test]
+    fn a_lone_default_account_is_published_as_it_always_was() {
+        let dir = Path::new("/fixture");
+        let one = reading(0.4, "ok", 0);
+        let published = aggregate(vec![(account("default", dir), one.clone())]);
+        assert_eq!(serde_json::to_value(&published).unwrap(), serde_json::to_value(&one).unwrap());
+    }
+
+    #[test]
+    fn each_accounts_figures_stay_under_its_own_name() {
+        let dir = Path::new("/fixture");
+        let all = aggregate(vec![(account("default", dir), reading(0.4, "stale", 900)),
+            (account("work", dir), reading(0.7, "ok", 0))]);
+        assert_eq!(ids(&all.windows), ["primary", "spark", "primary@work", "spark@work"]);
+        assert_eq!(all.windows.iter().map(|w| w.group.clone().unwrap()).collect::<Vec<_>>(),
+            ["Codex", "Codex · Spark", "Codex (work)", "Codex (work) · Spark"]);
+        assert_eq!((all.status.as_str(), all.backoff_until), ("ok", 900));
+        assert_eq!(all.accounts.iter().map(|a| (a.id.as_str(), a.windows[0].used, a.windows[0].id.as_str())).collect::<Vec<_>>(),
+            [("default", 0.4, "primary"), ("work", 0.7, "primary")]);
+        assert!(cached(&all).accounts.iter().all(|a| a.address.is_none()), "no address reaches the cache");
+        assert_eq!(held_from(&all)["default"].backoff_until, 900);
+        assert_eq!(held_from(&all)["work"].backoff_until, 0);
+        // The default account switched off: the other one's windows are the provider's own.
+        let alone = aggregate(vec![(account("work", dir), reading(0.7, "ok", 0))]);
+        assert_eq!(ids(&alone.windows), ["primary", "spark"]);
+        assert_eq!(alone.accounts.len(), 1);
+        assert_eq!(aggregate(Vec::new()).status, "absent");
+    }
+
+    #[test]
+    fn a_signed_out_added_account_shows_no_figures_from_its_folder() {
+        let dir = std::env::temp_dir().join(format!("codenotch-codex-out-{}-{}", std::process::id(), now_ms()));
+        let day = dir.join("sessions/2026/09/12");
+        std::fs::create_dir_all(&day).unwrap();
+        std::fs::write(day.join("rollout-a.jsonl"), r#"{"rate_limits":{"primary":{"used_percent":9,"window_minutes":300}}}"#).unwrap();
+        let snap = read_once(&account("work", &dir), &mut Held::default());
+        assert_eq!((snap.status.as_str(), snap.windows.len()), ("needsAuth", 0));
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn rollout_minutes_are_converted_without_assuming_a_fixed_window() {
@@ -1054,7 +1200,7 @@ mod tests {
     #[test]
     #[ignore = "Reads quota through the installed signed-in native Codex client; opt in explicitly"]
     fn live_native_quota() {
-        let snap = read_app_server().expect("native quota read should succeed for this signed-in client");
+        let snap = read_app_server(&codex_home().unwrap(), true).expect("native quota read should succeed for this signed-in client");
         assert_eq!(snap.status, "ok");
         assert!(!snap.windows.is_empty());
         assert!(snap.windows.iter().all(|window| matches!(window.id.as_str(), "primary" | "secondary")));

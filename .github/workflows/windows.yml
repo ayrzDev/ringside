@@ -57,6 +57,9 @@ jobs:
       - name: Test Turkish localization
         run: node --test scripts/test-tr-i18n.cjs
 
+      - name: Test several accounts behind one ring
+        run: node --test scripts/test-account-groups.cjs
+
       - name: Test a missing card string falls back to English
         run: node --test scripts/test-ui-fallback.cjs
 

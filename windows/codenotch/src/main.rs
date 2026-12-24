@@ -24,6 +24,7 @@ mod taskbar_native;
 #[cfg(windows)]
 mod taskbar_render;
 mod codex;
+mod codex_accounts;
 mod reset_watch;
 mod reset_alert;
 mod cursor;
@@ -39,6 +40,7 @@ mod mistral;
 mod workbuddy;
 mod agy_cli;
 mod glyphs;
+mod grouping;
 mod trayicon;
 mod activity;
 mod diag;
@@ -977,12 +979,58 @@ fn cursor_in_hot(rects: &[[f64; 4]], lx: f64, ly: f64, window: Option<(f64, f64)
 
 /// Was 150 ms, when this only decided whether the card stayed up. It now also gates whether a click
 /// reaches the notch, and at 150 ms a click arriving in the wrong sample went to the window behind.
+/// It is slow again only while the cursor is far from the notch and nothing is open, where no click
+/// can land on it: `NEAR_PX` is more room than a pointer crosses between two slow samples.
 #[cfg(not(target_os = "linux"))]
 const WATCHDOG_MS: u64 = 50;
+#[cfg(not(target_os = "linux"))]
+const WATCHDOG_FAR_MS: u64 = 150;
+/// Physical px around the notch window, on top of the window's own width beside the pill
+#[cfg(not(target_os = "linux"))]
+const NEAR_PX: f64 = 250.0;
 /// Kept at the original 300 ms rather than falling out of the faster poll, which would make the
 /// card twitchy.
 #[cfg(not(target_os = "linux"))]
 const LEAVE_MS: u64 = 300;
+
+/// How long the watchdog sleeps. `from_window` is the cursor relative to the window's top-left and
+/// the window's size; a hidden window has none.
+#[cfg(not(target_os = "linux"))]
+fn watchdog_ms(expanded: bool, inside: bool, from_window: Option<(f64, f64, f64, f64)>) -> u64 {
+    let near = from_window.is_some_and(|(x, y, w, h)| x >= -NEAR_PX && y >= -NEAR_PX && x < w + NEAR_PX && y < h + NEAR_PX);
+    if expanded || inside || near {
+        WATCHDOG_MS
+    } else {
+        WATCHDOG_FAR_MS
+    }
+}
+
+/// The cursor relative to the notch window and that window's size, in physical px; None while the
+/// window is hidden. Asked of Win32 directly: Tauri's getters each wait on the UI thread.
+#[cfg(windows)]
+fn pointer_at(w: &tauri::WebviewWindow, hwnd: &mut Option<isize>) -> Option<(f64, f64, f64, f64)> {
+    use windows::Win32::Foundation::{HWND, POINT, RECT};
+    use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowRect, IsWindow, IsWindowVisible};
+    if hwnd.is_none_or(|h| !unsafe { IsWindow(HWND(h as _)).as_bool() }) {
+        *hwnd = w.hwnd().ok().map(|h| h.0 as isize);
+    }
+    let h = HWND((*hwnd)? as _);
+    let (mut cursor, mut rect) = (POINT::default(), RECT::default());
+    unsafe {
+        if !IsWindowVisible(h).as_bool() {
+            return None;
+        }
+        GetCursorPos(&mut cursor).ok()?;
+        GetWindowRect(h, &mut rect).ok()?;
+    }
+    Some(((cursor.x - rect.left) as f64, (cursor.y - rect.top) as f64, (rect.right - rect.left) as f64, (rect.bottom - rect.top) as f64))
+}
+
+#[cfg(all(not(windows), not(target_os = "linux")))]
+fn pointer_at(w: &tauri::WebviewWindow, _hwnd: &mut Option<isize>) -> Option<(f64, f64, f64, f64)> {
+    let (pos, cur, size) = (w.outer_position().ok()?, w.app_handle().cursor_position().ok()?, w.outer_size().ok()?);
+    Some((cur.x - pos.x as f64, cur.y - pos.y as f64, size.width as f64, size.height as f64))
+}
 
 /// WebView2's mouseleave is unreliable inside a NOACTIVATE transparent window — a cursor that
 /// leaves quickly often produces no WM_MOUSELEAVE, and the card stays up. Rather than trust DOM
@@ -998,20 +1046,23 @@ const LEAVE_MS: u64 = 300;
 #[cfg(not(target_os = "linux"))]
 fn start_pointer_watchdog(app: AppHandle) {
     std::thread::spawn(move || {
-        let need = (LEAVE_MS / WATCHDOG_MS).max(1) as u8;
-        let mut miss = 0u8;
+        // Since when the cursor has been off an open notch
+        let mut away: Option<std::time::Instant> = None;
         // Last value pushed: this changes only when the cursor crosses an edge
         let mut click_through: Option<bool> = None;
+        let mut hwnd: Option<isize> = None;
+        let mut sleep = WATCHDOG_MS;
         loop {
-            std::thread::sleep(std::time::Duration::from_millis(WATCHDOG_MS));
+            std::thread::sleep(std::time::Duration::from_millis(sleep));
+            sleep = WATCHDOG_FAR_MS;
             let Some(w) = app.get_webview_window("notch") else { continue };
-            let (Ok(pos), Ok(cur)) = (w.outer_position(), app.cursor_position()) else { continue };
-            let rects = HOT.lock().unwrap().clone();
-            // Cursor position relative to the window's top-left, in physical pixels; the hot rectangles are physical too, so no scale conversion
-            let lx = cur.x - pos.x as f64;
-            let ly = cur.y - pos.y as f64;
-            let size = w.outer_size().ok().map(|s| (s.width as f64, s.height as f64));
-            let inside = cursor_in_hot(&rects, lx, ly, size);
+            let Some(at) = pointer_at(&w, &mut hwnd) else { continue };
+            // Relative to the window's top-left, in physical pixels; the hot rectangles are physical too, so no scale conversion
+            let (lx, ly, width, height) = at;
+            // Released before anything that waits on the UI thread, where `set_hot` takes this lock
+            let inside = cursor_in_hot(&HOT.lock().unwrap(), lx, ly, Some((width, height)));
+            let expanded = EXPANDED.load(std::sync::atomic::Ordering::Relaxed);
+            sleep = watchdog_ms(expanded, inside, Some(at));
 
             if click_through != Some(!inside) {
                 set_click_through(&app, !inside);
@@ -1019,6 +1070,7 @@ fn start_pointer_watchdog(app: AppHandle) {
                 // Show on hover opens on this and folds a moment after it goes false. The page cannot
                 // tell on its own: once click-through is back on, it is sent nothing at all.
                 let _ = app.emit_to("notch", "notch_pointer", inside);
+                let rects = HOT.lock().unwrap().clone();
                 applog(&format!(
                     "click-through {} at cursor_rel=({lx:.0},{ly:.0}) rects={rects:?}",
                     if inside { "off (cursor on the notch)" } else { "on (cursor elsewhere)" }
@@ -1027,25 +1079,17 @@ fn start_pointer_watchdog(app: AppHandle) {
 
             static LOGGED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
             if LOGGED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 12 {
-                applog(&format!(
-                    "watchdog: cursor_rel=({lx:.0},{ly:.0}) inside={inside} rects={rects:?} winpos=({},{})",
-                    pos.x, pos.y
-                ));
+                let rects = HOT.lock().unwrap().clone();
+                applog(&format!("watchdog: cursor_rel=({lx:.0},{ly:.0}) inside={inside} rects={rects:?}"));
             }
 
-            if !EXPANDED.load(std::sync::atomic::Ordering::Relaxed) {
-                miss = 0;
-                continue;
-            }
-            if inside {
-                miss = 0;
-            } else {
-                miss += 1;
-                if miss >= need {
-                    miss = 0;
-                    EXPANDED.store(false, std::sync::atomic::Ordering::Relaxed);
-                    let _ = app.emit("pointer_left", ());
-                }
+            if !expanded || inside {
+                away = None;
+            } else if away.get_or_insert_with(std::time::Instant::now).elapsed().as_millis() as u64 >= LEAVE_MS - WATCHDOG_MS {
+                // The first sample outside already stands for one interval of being out
+                away = None;
+                EXPANDED.store(false, std::sync::atomic::Ordering::Relaxed);
+                let _ = app.emit("pointer_left", ());
             }
         }
     });
@@ -1489,7 +1533,11 @@ pub(crate) fn antigravity_composite_fraction(windows: &[usage::LimitWindow]) -> 
 }
 
 pub(crate) fn ring_fraction(app: &AppHandle, provider: &str) -> Option<f64> {
-    let snap = snapshot_of(app, provider);
+    let mut snap = snapshot_of(app, provider);
+    // Behind one ring the figure is the account to use next, as the notch's is.
+    if let Some(best) = grouping::group_of(app, provider).and_then(|g| g.accounts.into_iter().next()) {
+        snap.windows = best.member.windows;
+    }
     if snap.status == "absent" {
         return None;
     }
@@ -1932,6 +1980,24 @@ fn set_notch_edge(app: AppHandle, edge: String) -> String {
 }
 
 #[tauri::command]
+fn get_one_ring_per_provider(app: AppHandle) -> bool {
+    app.state::<AppState>().cfg.lock().unwrap().one_ring_per_provider
+}
+
+#[tauri::command]
+fn set_one_ring_per_provider(app: AppHandle, on: bool) -> bool {
+    {
+        let st = app.state::<AppState>();
+        let mut c = st.cfg.lock().unwrap();
+        c.one_ring_per_provider = on;
+        config::save(&c);
+    }
+    let _ = app.emit("one_ring_per_provider", on);
+    tray::refresh_menu(&app);
+    on
+}
+
+#[tauri::command]
 fn get_adaptive_pill(app: AppHandle) -> bool {
     let st = app.state::<AppState>();
     let c = st.cfg.lock().unwrap();
@@ -2327,6 +2393,14 @@ fn main() {
             claude_accounts::add_claude_account,
             claude_accounts::set_claude_account_enabled,
             claude_accounts::connect_claude_account,
+            codex_accounts::get_codex_accounts,
+            codex_accounts::get_codex_auth,
+            codex_accounts::add_codex_account,
+            codex_accounts::set_codex_account_enabled,
+            codex_accounts::connect_codex_account,
+            grouping::get_account_groups,
+            get_one_ring_per_provider,
+            set_one_ring_per_provider,
             taskbar::get_taskbar_options,
             taskbar::set_taskbar_options,
             taskbar::get_taskbar_items,
@@ -2526,6 +2600,19 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(not(target_os = "linux"))]
+    #[test]
+    fn the_pointer_is_watched_quickly_only_where_a_click_could_land() {
+        use super::{watchdog_ms, WATCHDOG_FAR_MS, WATCHDOG_MS};
+        let window = |x, y| Some((x, y, 360.0, 650.0));
+        assert_eq!(watchdog_ms(false, false, window(100.0, 100.0)), WATCHDOG_MS);
+        assert_eq!(watchdog_ms(false, false, window(-200.0, 100.0)), WATCHDOG_MS, "on the way there");
+        assert_eq!(watchdog_ms(false, false, window(-900.0, 100.0)), WATCHDOG_FAR_MS);
+        assert_eq!(watchdog_ms(false, false, window(100.0, 1200.0)), WATCHDOG_FAR_MS);
+        assert_eq!(watchdog_ms(true, false, window(-900.0, 100.0)), WATCHDOG_MS, "a card is open");
+        assert_eq!(watchdog_ms(false, false, None), WATCHDOG_FAR_MS, "hidden");
+    }
+
     use super::{
         antigravity_composite_fraction, cursor_in_hot, glide_curve, notch_window_size, provider_page, ring_window,
         work_insets, Screen, HOT_PAD, NOTCH_W, TRAY_PROVIDER_IDS,

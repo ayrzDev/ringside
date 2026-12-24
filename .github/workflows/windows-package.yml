@@ -102,7 +102,7 @@ jobs:
       # What someone double-clicking the download gets, on a machine that has
       # never seen Ringside: the hook beside the app (hooks_install.rs looks
       # for it there, so Install hooks fails without it), and an app that starts.
-      - name: Install, run doctor, uninstall
+      - name: Install and run doctor
         run: |
           Start-Process -FilePath .\Ringside-Setup.exe -ArgumentList '/S' -Wait
           $hook = Get-ChildItem $env:LOCALAPPDATA -Filter codenotch-hook.exe -Recurse -Depth 3 -ErrorAction SilentlyContinue |
@@ -119,7 +119,16 @@ jobs:
           $doctor = "$(Get-Content doctor.txt -Raw)$(Get-Content (Join-Path $env:APPDATA 'codenotch\doctor.log') -Raw -ErrorAction SilentlyContinue)"
           if ($doctor -notmatch 'Ringside doctor') { throw "codenotch.exe doctor did not run: $doctor" }
           $doctor
-          Start-Process -FilePath (Join-Path $dir 'uninstall.exe') -ArgumentList '/S' -Wait
+          "RINGSIDE_DIR=$dir" >> $env:GITHUB_ENV
+
+      # A number to compare releases by, never a gate: the runner may have no
+      # desktop worth drawing on, and the script says so if the app will not stay up.
+      - name: Measure the idle cost
+        continue-on-error: true
+        run: .\scripts\measure-idle.ps1 -ExePath (Join-Path $env:RINGSIDE_DIR 'codenotch.exe')
+
+      - name: Uninstall
+        run: Start-Process -FilePath (Join-Path $env:RINGSIDE_DIR 'uninstall.exe') -ArgumentList '/S' -Wait
 
       # The commit in the name, because every push produces one of these and
       # the version only changes at a release.

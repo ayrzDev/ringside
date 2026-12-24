@@ -156,15 +156,15 @@ fn has_credential(dir: &Path) -> bool {
 
 #[derive(Serialize)]
 pub struct AccountView {
-    id: String,
-    name: String,
-    address: Option<String>,
-    enabled: bool,
-    connected: bool,
-    status: String,
-    fetched_at: u64,
-    backoff_until: u64,
-    note: String,
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) address: Option<String>,
+    pub(crate) enabled: bool,
+    pub(crate) connected: bool,
+    pub(crate) status: String,
+    pub(crate) fetched_at: u64,
+    pub(crate) backoff_until: u64,
+    pub(crate) note: String,
 }
 
 #[tauri::command]

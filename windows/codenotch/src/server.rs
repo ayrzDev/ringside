@@ -107,6 +107,7 @@ pub fn start(app: AppHandle, port: u16) -> Result<(), String> {
                 let _ = req.as_reader().take(256 * 1024).read_to_string(&mut body);
 
                 let ev = parse(&url, &body);
+                crate::activity::wake();
                 let changed = {
                     let mut store = crate::lock_or_recover(&state.store);
                     store.apply(ev)
