@@ -388,7 +388,7 @@ fn show_hover_on_main(app: &AppHandle, id: String, anchor_x: f64, anchor_width: 
     let script = format!("window.__CODENOTCH_TASKBAR_HOVER__=true;window.__CODENOTCH_TASKBAR_ITEM_ID__={item_json};");
     // The notch's own page, showing only its card: the taskbar's card is the notch's.
     let result = WebviewWindowBuilder::new(app, HOVER, WebviewUrl::App("notch.html".into()))
-        .title("Codenotch").inner_size(CARD_WIDTH, 360.0).resizable(false)
+        .title("Ringside").inner_size(CARD_WIDTH, 360.0).resizable(false)
         .decorations(false).transparent(true).shadow(false).skip_taskbar(true).always_on_top(true)
         .focused(false).focusable(false).visible(false).initialization_script(script).build();
     if let Ok(w) = result {
@@ -477,7 +477,7 @@ pub fn open_taskbar_details(app: AppHandle) {
         let _ = app.run_on_main_thread(move || {
             if let Some(w) = handle.get_webview_window(DETAILS) { let _ = w.show(); let _ = w.set_focus(); return; }
             let mut builder = WebviewWindowBuilder::new(&handle, DETAILS, WebviewUrl::App("taskbar.html".into()))
-                .title("Codenotch · Uso das contas").inner_size(380.0, 430.0).resizable(false)
+                .title("Ringside · Uso das contas").inner_size(380.0, 430.0).resizable(false)
                 .decorations(false).shadow(true).skip_taskbar(true).always_on_top(true).visible(false)
                 .initialization_script("window.__CODENOTCH_TASKBAR_DETAILS__=true;");
             let placement = strip_geometry(&handle).map(|geometry| {

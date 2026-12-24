@@ -37,7 +37,7 @@ test('Settings keeps translated controls reachable at Windows display scales and
       await page.waitForFunction(() => !document.documentElement.classList.contains('booting'));
       for (const viewport of [{ width: 680, height: 520 }, { width: 560, height: 400 }, { width: 960, height: 640 }, { width: 560, height: 328 }]) {
         await page.setViewportSize(viewport);
-        for (const language of ['en', 'pt-BR', 'ru', 'es', 'ko']) {
+        for (const language of ['en', 'pt-BR', 'ru', 'es', 'ko', 'tr']) {
           await page.evaluate(lang => { setUiLanguage(lang); renderAll(); }, language);
           for (const tab of ['accounts', 'appearance', 'general']) {
             await page.locator(`#tab-${tab}`).click();

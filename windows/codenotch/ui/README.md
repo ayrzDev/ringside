@@ -1,6 +1,6 @@
-# Codenotch UI Documentation
+# Ringside UI Documentation
 
-Frontend interface implementation for Codenotch on Windows, built with HTML5, CSS3, SVG, and WebView2.
+Frontend interface implementation for Ringside on Windows, built with HTML5, CSS3, SVG, and WebView2.
 
 ## Structure
 

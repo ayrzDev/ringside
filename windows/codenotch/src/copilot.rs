@@ -397,7 +397,7 @@ fn read_once(prev: &UsageSnapshot) -> UsageSnapshot {
     let mut snap = prev.clone();
     let Some(creds) = read_credentials() else {
         snap.status = "needsAuth".into();
-        snap.note = "Run gh auth login — Codenotch borrows the GitHub CLI's session.".into();
+        snap.note = "Run gh auth login — Ringside borrows the GitHub CLI's session.".into();
         return snap;
     };
     match fetch_once(&creds.token) {

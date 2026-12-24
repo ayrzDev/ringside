@@ -2,7 +2,7 @@
 <html class="booting">
 <head>
 <meta charset="UTF-8">
-<title>Codenotch Settings</title>
+<title>Ringside Settings</title>
 <link rel="stylesheet" href="accounts-taskbar.css">
 <style>
   /* The Mac's Settings (Sources/Settings/SettingsView.swift) over Windows 11's Mica: a sidebar card
@@ -148,7 +148,7 @@
     <button class="row" id="tab-appearance" role="tab" aria-controls="pane-appearance" aria-selected="false" tabindex="-1"><span class="badge b-indigo"><svg viewBox="0 0 12 12"><path d="M10 .9a.8.8 0 0 1 1.1 1.1L6.4 6.7 5.3 5.6zM4.6 6.3l1.1 1.1c.2 1.9-1.9 3.6-4.7 3.1.9-.4 1.2-1 1.3-1.8.1-1.3 1.1-2.3 2.3-2.4z"/></svg></span><span>Appearance</span></button>
     <button class="row" id="tab-general" role="tab" aria-controls="pane-general" aria-selected="false" tabindex="-1"><span class="badge b-gray"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" d="M10.03 4.66L10.14 1.97 A10.20 10.20 0 0 1 13.86 1.97 L13.97 4.66A7.60 7.60 0 0 1 15.80 5.42L17.78 3.59 A10.20 10.20 0 0 1 20.41 6.22 L18.58 8.20A7.60 7.60 0 0 1 19.34 10.03L22.03 10.14 A10.20 10.20 0 0 1 22.03 13.86 L19.34 13.97A7.60 7.60 0 0 1 18.58 15.80L20.41 17.78 A10.20 10.20 0 0 1 17.78 20.41 L15.80 18.58A7.60 7.60 0 0 1 13.97 19.34L13.86 22.03 A10.20 10.20 0 0 1 10.14 22.03 L10.03 19.34A7.60 7.60 0 0 1 8.20 18.58L6.22 20.41 A10.20 10.20 0 0 1 3.59 17.78 L5.42 15.80A7.60 7.60 0 0 1 4.66 13.97L1.97 13.86 A10.20 10.20 0 0 1 1.97 10.14 L4.66 10.03A7.60 7.60 0 0 1 5.42 8.20L3.59 6.22 A10.20 10.20 0 0 1 6.22 3.59 L8.20 5.42A7.60 7.60 0 0 1 10.03 4.66 ZM7.90 12a4.10 4.10 0 1 0 8.20 0a4.10 4.10 0 1 0 -8.20 0Z"/></svg></span><span>General</span></button>
     <div class="grow" data-tauri-drag-region></div>
-    <button class="row" id="quit"><span class="badge b-red"><svg viewBox="0 0 12 12"><path d="M6 1.2v4.3" stroke="#fff" stroke-width="1.5" stroke-linecap="round" fill="none"/><path d="M3.4 3.1a3.9 3.9 0 1 0 5.2 0" stroke="#fff" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></span><span>Quit Codenotch</span></button>
+    <button class="row" id="quit"><span class="badge b-red"><svg viewBox="0 0 12 12"><path d="M6 1.2v4.3" stroke="#fff" stroke-width="1.5" stroke-linecap="round" fill="none"/><path d="M3.4 3.1a3.9 3.9 0 1 0 5.2 0" stroke="#fff" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></span><span>Quit Ringside</span></button>
   </nav>
 
   <main id="pane">
@@ -184,7 +184,7 @@
           <div class="item"><span>Fold for full-screen apps</span><button class="switch" id="sw-fullscreen" role="switch" aria-checked="false" aria-label="Fold for full-screen apps"></button></div>
           <div class="item cap">The notch folds away while a full-screen app is frontmost, and returns when you leave it. Off keeps it in place over full-screen apps.</div>
           <div class="item"><span>Adaptive pill</span><button class="switch" id="sw-adaptive" role="switch" aria-checked="false" aria-label="Adaptive pill"></button></div>
-          <div class="item cap">While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Codenotch reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.</div>
+          <div class="item cap">While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Ringside reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.</div>
           </fieldset>
           <div class="item"><span>Size</span><span class="seg" id="seg-size"><button data-v="0.8">Small</button><button data-v="1">Medium</button><button data-v="1.25">Large</button></span></div>
           <div class="item cap" id="cap-size" data-dynamic></div>
@@ -264,19 +264,20 @@
               <option value="ru">Русский</option>
               <option value="uk">Українська</option>
               <option value="es">Español</option>
+              <option value="tr">Türkçe</option>
             </select>
           </div>
-          <div class="item cap">Sets the language used by Codenotch. “Follow system” uses the language Windows itself is set to.</div>
+          <div class="item cap">Sets the language used by Ringside. “Follow system” uses the language Windows itself is set to.</div>
         </div>
       </section>
 
       <section class="pane" id="pane-general" role="tabpanel" aria-labelledby="tab-general" hidden>
         <div class="group">
-          <div class="item"><span>Open Codenotch at login</span><button class="switch" id="sw-autostart" role="switch" aria-checked="false" aria-label="Open Codenotch at login"></button></div>
-          <div class="item cap">Codenotch opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Codenotch yourself.</div>
+          <div class="item"><span>Open Ringside at login</span><button class="switch" id="sw-autostart" role="switch" aria-checked="false" aria-label="Open Ringside at login"></button></div>
+          <div class="item cap">Ringside opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Ringside yourself.</div>
           <div class="item"><span>Version</span><span class="value" id="about-version" data-dynamic>0.3.0</span></div>
           <div class="item"><span>Updates</span><span class="value" id="update-status" data-dynamic></span><button class="btn" id="btn-update" data-dynamic>Check for updates</button></div>
-          <div class="item cap">Codenotch checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.</div>
+          <div class="item cap">Ringside checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.</div>
         </div>
         <div class="sec">Notifications</div>
         <div class="group">
@@ -287,7 +288,7 @@
         </div>
         <div class="group">
           <div class="item"><span>Data folder</span><button class="btn" id="btn-data">Open folder</button></div>
-          <div class="item cap">Everything Codenotch remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.</div>
+          <div class="item cap">Everything Ringside remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.</div>
         </div>
         <div class="group">
           <div class="item cap"><span>App designed and developed by</span> <button class="link" id="author">@hivinz_</button></div>
@@ -301,7 +302,7 @@
 
 <script>
 /* ---------------------------------------------------------------------------
-   Codenotch settings: the Mac's three panes — Accounts, Appearance, General.
+   Ringside settings: the Mac's three panes — Accounts, Appearance, General.
 
    Every value on screen comes from a Rust command and is written back by one.
    Every call is wrapped so a failure paints the strip under the title instead
@@ -355,13 +356,13 @@ const PT_BR_STATIC = {
   'Up to date':'Atualizado',
   'Could not check for updates':'Não foi possível verificar atualizações',
   'Could not install the update':'Não foi possível instalar a atualização',
-  'Codenotch checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.':'O Codenotch procura novas versões para Windows pouco depois de iniciar. Atualizações assinadas são instaladas aqui; caso contrário, baixe e execute o instalador oficial do GitHub.',
+  'Ringside checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.':'O Ringside procura novas versões para Windows pouco depois de iniciar. Atualizações assinadas são instaladas aqui; caso contrário, baixe e execute o instalador oficial do GitHub.',
   'Settings sections':'Seções das configurações',
   'Close':'Fechar',
   'Accounts':'Contas',
   'Appearance':'Aparência',
   'General':'Geral',
-  'Quit Codenotch':'Encerrar o Codenotch',
+  'Quit Ringside':'Encerrar o Ringside',
   'Connected':'Conectado',
   'Not connected':'Não conectado',
   'These have no ring to place. Switch one on and it joins the end of the list above.':'Estes não têm anel para posicionar. Ative um e ele entra no fim da lista acima.',
@@ -375,8 +376,8 @@ const PT_BR_STATIC = {
   'Gemini Models':'Modelos Gemini',
   'Claude and GPT models':'Modelos Claude, GPT e Argon',
   'Claude, GPT and Argon models':'Modelos Claude, GPT e Argon',
-  'Let Claude Code notify Codenotch':'Permitir que o Claude Code notifique o Codenotch',
-  'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Codenotch a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.':'Ao ativar esta opção, algumas linhas são adicionadas ao arquivo de configurações do Claude Code para que ele envie uma mensagem curta ao Codenotch quando uma sessão começa, quando está trabalhando, quando aguarda sua resposta e quando termina. Isso faz o anel girar e o anel âmbar pulsar.',
+  'Let Claude Code notify Ringside':'Permitir que o Claude Code notifique o Ringside',
+  'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Ringside a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.':'Ao ativar esta opção, algumas linhas são adicionadas ao arquivo de configurações do Claude Code para que ele envie uma mensagem curta ao Ringside quando uma sessão começa, quando está trabalhando, quando aguarda sua resposta e quando termina. Isso faz o anel girar e o anel âmbar pulsar.',
   'Notch':'Notch',
   'Show':'Exibição',
   'Always show':'Sempre exibir',
@@ -401,9 +402,9 @@ const PT_BR_STATIC = {
   'Fold for full-screen apps':'Recolher em apps de tela cheia',
   'The notch folds away while a full-screen app is frontmost, and returns when you leave it. Off keeps it in place over full-screen apps.':'O notch se recolhe enquanto um app em tela cheia está à frente e volta quando você sai dele. Desligado, ele continua no lugar sobre apps em tela cheia.',
   'Adaptive pill':'Cápsula adaptável',
-  'While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Codenotch reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.':'Com o notch recolhido, a cápsula acompanha o que está atrás dela: clara sobre um fundo escuro, preta sobre um claro, para continuar fácil de achar. Para isso, o Codenotch lê duas vezes por segundo uma faixa estreita da tela ao lado da cápsula e guarda só o brilho médio dela.',
+  'While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Ringside reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.':'Com o notch recolhido, a cápsula acompanha o que está atrás dela: clara sobre um fundo escuro, preta sobre um claro, para continuar fácil de achar. Para isso, o Ringside lê duas vezes por segundo uma faixa estreita da tela ao lado da cápsula e guarda só o brilho médio dela.',
   'The notch stays open with every reading visible.':'O notch fica aberto com todas as leituras visíveis.',
-  'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Codenotch keeps counting your usage either way.':'A cápsula preta na borda direita da tela, com um anel para cada ferramenta. Ao desativá-la, a cápsula desaparece; o Codenotch continua contabilizando seu uso de qualquer forma.',
+  'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Ringside keeps counting your usage either way.':'A cápsula preta na borda direita da tela, com um anel para cada ferramenta. Ao desativá-la, a cápsula desaparece; o Ringside continua contabilizando seu uso de qualquer forma.',
   'Recentre':'Recentralizar',
   'Hold the dots beside the settings button, or hold Alt, and drag the notch round the screen\'s edges. Each edge remembers where you left it. Recentre puts it back in the middle of the edge it is on, or on the main screen\'s right-hand edge if the screen it was on has been unplugged.':'Segure os pontos ao lado do botão de configurações, ou segure Alt, e arraste o notch pelas bordas da tela. Cada borda lembra onde você o deixou. Recentralizar o coloca novamente no meio da borda atual ou na borda direita da tela principal se a tela anterior tiver sido desconectada.',
   'Edge':'Borda',
@@ -424,21 +425,21 @@ const PT_BR_STATIC = {
   'App icon':'Ícone do app',
   'System tray':'Bandeja do sistema',
   'Neither':'Nenhum',
-  'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Codenotch.':'O pequeno ícone próximo ao relógio. Clique com o botão direito para abrir esta janela, atualizar as leituras ou sair do Codenotch.',
-  'No icon in the system tray. Open Codenotch again from the Start menu to bring these settings back.':'Nenhum ícone na bandeja do sistema. Abra o Codenotch novamente pelo menu Iniciar para acessar estas configurações.',
-  'Held on: the notch is hidden, so this icon is the only way left to reach Codenotch. Switch the notch back on first if you want to hide it.':'Mantido ativado: o notch está oculto, então este ícone é a única forma de acessar o Codenotch. Ative o notch primeiro se quiser ocultar o ícone.',
-  'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Codenotch, so Codenotch will not let both of them be switched off at the same time.':'O ícone da barra de tarefas foi mantido ativado. Com o notch oculto, ele é a única forma de abrir esta janela ou sair do Codenotch; por isso, os dois não podem ser desativados ao mesmo tempo.',
+  'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Ringside.':'O pequeno ícone próximo ao relógio. Clique com o botão direito para abrir esta janela, atualizar as leituras ou sair do Ringside.',
+  'No icon in the system tray. Open Ringside again from the Start menu to bring these settings back.':'Nenhum ícone na bandeja do sistema. Abra o Ringside novamente pelo menu Iniciar para acessar estas configurações.',
+  'Held on: the notch is hidden, so this icon is the only way left to reach Ringside. Switch the notch back on first if you want to hide it.':'Mantido ativado: o notch está oculto, então este ícone é a única forma de acessar o Ringside. Ative o notch primeiro se quiser ocultar o ícone.',
+  'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Ringside, so Ringside will not let both of them be switched off at the same time.':'O ícone da barra de tarefas foi mantido ativado. Com o notch oculto, ele é a única forma de abrir esta janela ou sair do Ringside; por isso, os dois não podem ser desativados ao mesmo tempo.',
   'Language':'Idioma',
   'Follow system':'Seguir o sistema',
   'English':'English',
   'Русский':'Русский',
-  'Sets the language used by Codenotch. “Follow system” uses the language Windows itself is set to.':'Define o idioma usado pelo Codenotch. “Seguir o sistema” usa o idioma configurado no próprio Windows.',
-  'Open Codenotch at login':'Abrir o Codenotch ao iniciar a sessão',
-  'Codenotch opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Codenotch yourself.':'O Codenotch abre automaticamente sempre que você entra neste computador e permanece em segundo plano até uma sessão de programação começar. Se desativar esta opção, será necessário abrir o Codenotch manualmente.',
+  'Sets the language used by Ringside. “Follow system” uses the language Windows itself is set to.':'Define o idioma usado pelo Ringside. “Seguir o sistema” usa o idioma configurado no próprio Windows.',
+  'Open Ringside at login':'Abrir o Ringside ao iniciar a sessão',
+  'Ringside opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Ringside yourself.':'O Ringside abre automaticamente sempre que você entra neste computador e permanece em segundo plano até uma sessão de programação começar. Se desativar esta opção, será necessário abrir o Ringside manualmente.',
   'Version':'Versão',
   'Data folder':'Pasta de dados',
   'Open folder':'Abrir pasta',
-  'Everything Codenotch remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.':'Tudo o que o Codenotch armazena fica em uma única pasta: suas configurações, o arquivo de log e a pasta "glyphs", onde você pode colocar seus próprios ícones. Abre no Explorador de Arquivos.',
+  'Everything Ringside remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.':'Tudo o que o Ringside armazena fica em uma única pasta: suas configurações, o arquivo de log e a pasta "glyphs", onde você pode colocar seus próprios ícones. Abre no Explorador de Arquivos.',
   'App designed and developed by':'App projetado e desenvolvido por',
   'Saved':'Salvo'
 };
@@ -515,17 +516,17 @@ const RU_STATIC = {
   'Up to date':'Актуальная версия',
   'Could not check for updates':'Не удалось проверить обновления',
   'Could not install the update':'Не удалось установить обновление',
-  'Codenotch checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.':'Codenotch проверяет новые версии для Windows вскоре после запуска. Подписанные обновления устанавливаются здесь; иначе скачайте и запустите официальный установщик с GitHub.',
+  'Ringside checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.':'Ringside проверяет новые версии для Windows вскоре после запуска. Подписанные обновления устанавливаются здесь; иначе скачайте и запустите официальный установщик с GitHub.',
   'Settings sections':'Разделы настроек', 'Close':'Закрыть',
-  'Accounts':'Аккаунты', 'Appearance':'Внешний вид', 'General':'Общие', 'Quit Codenotch':'Выйти из Codenotch',
+  'Accounts':'Аккаунты', 'Appearance':'Внешний вид', 'General':'Общие', 'Quit Ringside':'Выйти из Ringside',
   'Connected':'Подключён', 'Not connected':'Не подключён',
   'These have no ring to place. Switch one on and it joins the end of the list above.':'У этих провайдеров нет кольца. Включите один, и он добавится в конец списка выше.',
   'One provider always stays ticked, so the pill is never empty.':'Хотя бы один провайдер всегда выбран, поэтому панель не бывает пустой.',
   'At least one provider stays on the notch':'На панели должен остаться хотя бы один провайдер',
   'Notch reads':'Показания панели', 'Model data':'Данные модели', 'Automatic':'Автоматически', '5-Hour Limit':'Лимит на 5 часов', 'Weekly Limit':'Недельный лимит',
   'Gemini Models':'Модели Gemini', 'Claude and GPT models':'Модели Claude, GPT и Argon', 'Claude, GPT and Argon models':'Модели Claude, GPT и Argon',
-  'Let Claude Code notify Codenotch':'Разрешить Claude Code уведомлять Codenotch',
-  'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Codenotch a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.':'При включении в файл настроек Claude Code добавляются строки, чтобы он сообщал Codenotch о начале работы, процессе, ожидании ответа и завершении сеанса. Благодаря этому кольцо вращается, а янтарное кольцо пульсирует.',
+  'Let Claude Code notify Ringside':'Разрешить Claude Code уведомлять Ringside',
+  'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Ringside a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.':'При включении в файл настроек Claude Code добавляются строки, чтобы он сообщал Ringside о начале работы, процессе, ожидании ответа и завершении сеанса. Благодаря этому кольцо вращается, а янтарное кольцо пульсирует.',
   'Notch':'Панель', 'Show':'Показывать', 'Always show':'Всегда показывать', 'Hide':'Скрыть',
   'Size':'Размер', 'Small':'Маленький', 'Medium':'Средний', 'Large':'Большой',
   'Takes the least room on the edge. Readable, but not from across the desk.':'Занимает минимум места у края. Читается вблизи, но не издалека.',
@@ -541,9 +542,9 @@ const RU_STATIC = {
   'Fold for full-screen apps':'Сворачивать для полноэкранных приложений',
   'The notch folds away while a full-screen app is frontmost, and returns when you leave it. Off keeps it in place over full-screen apps.':'Панель сворачивается, пока впереди полноэкранное приложение, и возвращается, когда вы из него выходите. Если выключено, она остаётся на месте поверх полноэкранных приложений.',
   'Adaptive pill':'Адаптивная свёрнутая панель',
-  'While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Codenotch reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.':'Когда панель свёрнута, она подстраивается под фон: светлая на тёмном, чёрная на светлом, чтобы её было легко найти. Для этого Codenotch дважды в секунду считывает узкую полоску экрана рядом с ней и сохраняет только её среднюю яркость.',
+  'While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Ringside reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.':'Когда панель свёрнута, она подстраивается под фон: светлая на тёмном, чёрная на светлом, чтобы её было легко найти. Для этого Ringside дважды в секунду считывает узкую полоску экрана рядом с ней и сохраняет только её среднюю яркость.',
   'The notch stays open with every reading visible.':'Выемка остаётся открытой, и все данные видны.',
-  'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Codenotch keeps counting your usage either way.':'Чёрная панель у правого края экрана с отдельным кольцом для каждого инструмента. При выключении панель исчезает, но Codenotch продолжает считать использование.',
+  'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Ringside keeps counting your usage either way.':'Чёрная панель у правого края экрана с отдельным кольцом для каждого инструмента. При выключении панель исчезает, но Ringside продолжает считать использование.',
   'Recentre':'По центру',
   'Hold the dots beside the settings button, or hold Alt, and drag the notch round the screen\'s edges. Each edge remembers where you left it. Recentre puts it back in the middle of the edge it is on, or on the main screen\'s right-hand edge if the screen it was on has been unplugged.':'Зажмите точки рядом с кнопкой настроек или удерживайте Alt и перетаскивайте панель по краям экрана. Для каждого края запоминается последнее положение. Кнопка «По центру» возвращает её на середину текущего края или на правый край главного экрана, если монитор, на котором она находилась, был отключен.',
   'Edge':'Край', 'Left':'Слева', 'Right':'Справа', 'Top':'Сверху', 'Bottom':'Снизу',
@@ -556,16 +557,16 @@ const RU_STATIC = {
   'this screen cannot be remembered by name':'этот экран нельзя запомнить по имени',
   'The notch is back in the middle':'Панель возвращена в центр',
   'App':'Приложение', 'App icon':'Значок приложения', 'System tray':'Системный трей', 'Neither':'Ни то ни другое',
-  'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Codenotch.':'Небольшой значок рядом с часами. Щелчок правой кнопкой открывает это окно, обновляет данные или завершает работу Codenotch.',
-  'No icon in the system tray. Open Codenotch again from the Start menu to bring these settings back.':'Значка в системном трее нет. Откройте Codenotch снова из меню «Пуск», чтобы вернуть эти настройки.',
-  'Held on: the notch is hidden, so this icon is the only way left to reach Codenotch. Switch the notch back on first if you want to hide it.':'Оставлен включённым: панель скрыта, поэтому этот значок — единственный способ открыть Codenotch. Сначала включите панель, если хотите скрыть значок.',
-  'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Codenotch, so Codenotch will not let both of them be switched off at the same time.':'Значок в панели задач оставлен включённым. При скрытой панели это единственный способ открыть окно или завершить работу Codenotch, поэтому оба элемента нельзя выключить одновременно.',
+  'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Ringside.':'Небольшой значок рядом с часами. Щелчок правой кнопкой открывает это окно, обновляет данные или завершает работу Ringside.',
+  'No icon in the system tray. Open Ringside again from the Start menu to bring these settings back.':'Значка в системном трее нет. Откройте Ringside снова из меню «Пуск», чтобы вернуть эти настройки.',
+  'Held on: the notch is hidden, so this icon is the only way left to reach Ringside. Switch the notch back on first if you want to hide it.':'Оставлен включённым: панель скрыта, поэтому этот значок — единственный способ открыть Ringside. Сначала включите панель, если хотите скрыть значок.',
+  'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Ringside, so Ringside will not let both of them be switched off at the same time.':'Значок в панели задач оставлен включённым. При скрытой панели это единственный способ открыть окно или завершить работу Ringside, поэтому оба элемента нельзя выключить одновременно.',
   'Language':'Язык', 'Follow system':'Как в системе', 'English':'English', 'Русский':'Русский',
-  'Sets the language used by Codenotch. “Follow system” uses the language Windows itself is set to.':'Задаёт язык Codenotch. Вариант «Как в системе» использует язык Windows.',
-  'Open Codenotch at login':'Открывать Codenotch при входе',
-  'Codenotch opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Codenotch yourself.':'Codenotch запускается при входе в систему и тихо работает в фоне до начала сеанса разработки. Если выключить эту настройку, Codenotch нужно запускать вручную.',
+  'Sets the language used by Ringside. “Follow system” uses the language Windows itself is set to.':'Задаёт язык Ringside. Вариант «Как в системе» использует язык Windows.',
+  'Open Ringside at login':'Открывать Ringside при входе',
+  'Ringside opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Ringside yourself.':'Ringside запускается при входе в систему и тихо работает в фоне до начала сеанса разработки. Если выключить эту настройку, Ringside нужно запускать вручную.',
   'Version':'Версия', 'Data folder':'Папка данных', 'Open folder':'Открыть папку',
-  'Everything Codenotch remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.':'Все данные Codenotch хранятся в одной папке: настройки, журнал и папка «glyphs» для собственных значков. Открывается в Проводнике.',
+  'Everything Ringside remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.':'Все данные Ringside хранятся в одной папке: настройки, журнал и папка «glyphs» для собственных значков. Открывается в Проводнике.',
   'App designed and developed by':'Приложение разработал', 'Saved':'Сохранено'
 };
 const ZH_STATIC = {
@@ -595,12 +596,12 @@ const ZH_STATIC = {
   'Up to date':'已是最新版本',
   'Could not check for updates':'无法检查更新',
   'Could not install the update':'无法安装更新',
-  'Codenotch checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.':'Codenotch 启动后会检查新的 Windows 版本。已签名的更新可在此安装；否则请从 GitHub 下载并运行官方安装程序。',
+  'Ringside checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.':'Ringside 启动后会检查新的 Windows 版本。已签名的更新可在此安装；否则请从 GitHub 下载并运行官方安装程序。',
   'Settings sections':'设置部分',
   'Accounts':'账号',
   'Appearance':'外观',
   'General':'通用',
-  'Quit Codenotch':'退出 Codenotch',
+  'Quit Ringside':'退出 Ringside',
   'Connected':'已连接',
   'Not connected':'未连接',
   'These have no ring to place. Switch one on and it joins the end of the list above.':'这些没有圆环可放。打开其中一个，它会接到上面列表的末尾。',
@@ -613,8 +614,8 @@ const ZH_STATIC = {
   'Gemini Models':'Gemini 模型',
   'Claude and GPT models':'Claude、GPT 和 Argon 模型',
   'Claude, GPT and Argon models':'Claude、GPT 和 Argon 模型',
-  'Let Claude Code notify Codenotch':'允许 Claude Code 通知 Codenotch',
-  'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Codenotch a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.':'开启此选项会在你的 Claude Code 设置文件中添加几行代码，以便 Claude Code 在会话开始、处理中、等待你回答以及完成时向 Codenotch 发送简短消息。这就是圆环旋转和琥珀色圆环闪烁的原因。',
+  'Let Claude Code notify Ringside':'允许 Claude Code 通知 Ringside',
+  'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Ringside a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.':'开启此选项会在你的 Claude Code 设置文件中添加几行代码，以便 Claude Code 在会话开始、处理中、等待你回答以及完成时向 Ringside 发送简短消息。这就是圆环旋转和琥珀色圆环闪烁的原因。',
   'Notch':'刘海',
   'Show':'显示',
   'Always show':'始终显示',
@@ -639,32 +640,32 @@ const ZH_STATIC = {
   'Fold for full-screen apps':'全屏应用时收起',
   'The notch folds away while a full-screen app is frontmost, and returns when you leave it. Off keeps it in place over full-screen apps.':'全屏应用在最前时，刘海会收起，离开后再回来。关闭则全屏时也留在原处。',
   'Adaptive pill':'自适应胶囊',
-  'While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Codenotch reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.':'刘海收起时，胶囊会随背后的内容变化：深色背景上变浅，浅色背景上变黑，方便找到。为此，Codenotch 每秒读取两次胶囊旁边一条窄窄的屏幕区域，只保留它的平均亮度。',
+  'While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Ringside reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.':'刘海收起时，胶囊会随背后的内容变化：深色背景上变浅，浅色背景上变黑，方便找到。为此，Ringside 每秒读取两次胶囊旁边一条窄窄的屏幕区域，只保留它的平均亮度。',
   'The notch stays open with every reading visible.':'刘海保持展开，所有读数都看得见。',
-  'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Codenotch keeps counting your usage either way.':'屏幕右侧边缘的黑色胶囊，每个工具对应一个圆环。关闭它后胶囊会消失；无论哪种情况，Codenotch 都会继续统计你的使用情况。',
+  'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Ringside keeps counting your usage either way.':'屏幕右侧边缘的黑色胶囊，每个工具对应一个圆环。关闭它后胶囊会消失；无论哪种情况，Ringside 都会继续统计你的使用情况。',
   'Recentre':'重新居中',
   'Hold the dots beside the settings button, or hold Alt, and drag the notch round the screen\'s edges. Each edge remembers where you left it. Recentre puts it back in the middle of the edge it is on, or on the main screen\'s right-hand edge if the screen it was on has been unplugged.':'按住设置按钮旁的圆点或按住 Alt，拖动刘海沿屏幕边缘移动。每条边都会记住你放的位置。“重新居中”操作会将其放回当前所在边缘的中间；如果它所在的屏幕已被断开连接，则会将其放回主屏幕的右侧边缘。',
   'The notch is back in the middle':'刘海已回到中间',
   'App':'应用',
   'App icon':'应用图标',
   'Neither':'都不显示',
-  'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Codenotch.':'时钟旁边的小图标。右键点击它可打开此窗口、刷新读数或退出 Codenotch。',
-  'Held on: the notch is hidden, so this icon is the only way left to reach Codenotch. Switch the notch back on first if you want to hide it.':'强制开启：刘海已被隐藏，因此该图标是访问 Codenotch 的唯一方式。如果你想隐藏此图标，请先重新开启刘海。',
-  'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Codenotch, so Codenotch will not let both of them be switched off at the same time.':'任务栏图标已保持开启。在刘海隐藏的情况下，它是打开此窗口或退出 Codenotch 的唯一方式，因此 Codenotch 不允许同时关闭两者。',
+  'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Ringside.':'时钟旁边的小图标。右键点击它可打开此窗口、刷新读数或退出 Ringside。',
+  'Held on: the notch is hidden, so this icon is the only way left to reach Ringside. Switch the notch back on first if you want to hide it.':'强制开启：刘海已被隐藏，因此该图标是访问 Ringside 的唯一方式。如果你想隐藏此图标，请先重新开启刘海。',
+  'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Ringside, so Ringside will not let both of them be switched off at the same time.':'任务栏图标已保持开启。在刘海隐藏的情况下，它是打开此窗口或退出 Ringside 的唯一方式，因此 Ringside 不允许同时关闭两者。',
   'Language':'语言',
   'Follow system':'跟随系统',
-  'Sets the language used by Codenotch. “Follow system” uses the language Windows itself is set to.':'设置 Codenotch 使用的语言。“跟随系统”会使用 Windows 系统的默认语言设置。',
-  'Open Codenotch at login':'登录时打开 Codenotch',
-  'Codenotch opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Codenotch yourself.':'每次登录此计算机时，Codenotch 都会自动打开，并在后台静默等待，直到编码会话开始。关闭此选项后，你需要手动打开 Codenotch。',
+  'Sets the language used by Ringside. “Follow system” uses the language Windows itself is set to.':'设置 Ringside 使用的语言。“跟随系统”会使用 Windows 系统的默认语言设置。',
+  'Open Ringside at login':'登录时打开 Ringside',
+  'Ringside opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Ringside yourself.':'每次登录此计算机时，Ringside 都会自动打开，并在后台静默等待，直到编码会话开始。关闭此选项后，你需要手动打开 Ringside。',
   'Version':'版本',
   'Data folder':'数据文件夹',
   'Open folder':'打开文件夹',
-  'Everything Codenotch remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.':'Codenotch 记住的所有内容都保存在一个文件夹中：你的设置、它的日志文件，以及你可以在其中放入自定义图标的“glyphs”文件夹。在文件资源管理器中打开。',
+  'Everything Ringside remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.':'Ringside 记住的所有内容都保存在一个文件夹中：你的设置、它的日志文件，以及你可以在其中放入自定义图标的“glyphs”文件夹。在文件资源管理器中打开。',
   'App designed and developed by':'应用设计与开发',
   'Saved':'已保存',
   'System tray':'系统托盘',
   'Close':'关闭',
-  'No icon in the system tray. Open Codenotch again from the Start menu to bring these settings back.':'系统托盘中无图标。请从“开始”菜单再次打开 Codenotch 以恢复这些设置。',
+  'No icon in the system tray. Open Ringside again from the Start menu to bring these settings back.':'系统托盘中无图标。请从“开始”菜单再次打开 Ringside 以恢复这些设置。',
   'Model data':'模型数据',
   'Edge':'边缘',
   'Left':'左侧',
@@ -707,12 +708,12 @@ const ZH_HANT_STATIC = {
   'Up to date':'已是最新版本',
   'Could not check for updates':'無法檢查更新',
   'Could not install the update':'無法安裝更新',
-  'Codenotch checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.':'Codenotch 啟動後會檢查新的 Windows 版本。已簽署的更新可在此安裝；否則請從 GitHub 下載並執行官方安裝程式。',
+  'Ringside checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.':'Ringside 啟動後會檢查新的 Windows 版本。已簽署的更新可在此安裝；否則請從 GitHub 下載並執行官方安裝程式。',
   'Settings sections':'設定部分',
   'Accounts':'帳號',
   'Appearance':'外觀',
   'General':'一般',
-  'Quit Codenotch':'結束 Codenotch',
+  'Quit Ringside':'結束 Ringside',
   'Connected':'已連線',
   'Not connected':'未連線',
   'These have no ring to place. Switch one on and it joins the end of the list above.':'這些沒有圓環可放。開啟其中一個，它會接到上面列表的末尾。',
@@ -725,8 +726,8 @@ const ZH_HANT_STATIC = {
   'Gemini Models':'Gemini 模型',
   'Claude and GPT models':'Claude、GPT 和 Argon 模型',
   'Claude, GPT and Argon models':'Claude、GPT 和 Argon 模型',
-  'Let Claude Code notify Codenotch':'允許 Claude Code 通知 Codenotch',
-  'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Codenotch a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.':'開啟此選項會在你的 Claude Code 設定檔中加入幾行程式碼，以便 Claude Code 在工作階段開始、處理中、等待你回答以及完成時向 Codenotch 傳送簡短訊息。這就是圓環旋轉和琥珀色圓環閃爍的原因。',
+  'Let Claude Code notify Ringside':'允許 Claude Code 通知 Ringside',
+  'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Ringside a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.':'開啟此選項會在你的 Claude Code 設定檔中加入幾行程式碼，以便 Claude Code 在工作階段開始、處理中、等待你回答以及完成時向 Ringside 傳送簡短訊息。這就是圓環旋轉和琥珀色圓環閃爍的原因。',
   'Notch':'瀏海',
   'Show':'顯示',
   'Always show':'始終顯示',
@@ -751,32 +752,32 @@ const ZH_HANT_STATIC = {
   'Fold for full-screen apps':'全螢幕 App 時收合',
   'The notch folds away while a full-screen app is frontmost, and returns when you leave it. Off keeps it in place over full-screen apps.':'當全螢幕 App 在最前面時，瀏海會收合，離開後再回來。關閉則會讓它繼續蓋在全螢幕 App 上。',
   'Adaptive pill':'自適應膠囊',
-  'While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Codenotch reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.':'瀏海收起時，膠囊會隨背後的內容變化：深色背景上變淺，淺色背景上變黑，方便找到。為此，Codenotch 每秒讀取兩次膠囊旁邊一條窄窄的螢幕區域，只保留它的平均亮度。',
+  'While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Ringside reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.':'瀏海收起時，膠囊會隨背後的內容變化：深色背景上變淺，淺色背景上變黑，方便找到。為此，Ringside 每秒讀取兩次膠囊旁邊一條窄窄的螢幕區域，只保留它的平均亮度。',
   'The notch stays open with every reading visible.':'瀏海保持展開，所有讀數都看得見。',
-  'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Codenotch keeps counting your usage either way.':'螢幕右側邊緣的黑色膠囊，每個工具對應一個圓環。關閉它後膠囊會消失；無論哪種情況，Codenotch 都會繼續統計你的使用情況。',
+  'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Ringside keeps counting your usage either way.':'螢幕右側邊緣的黑色膠囊，每個工具對應一個圓環。關閉它後膠囊會消失；無論哪種情況，Ringside 都會繼續統計你的使用情況。',
   'Recentre':'重新置中',
   'Hold the dots beside the settings button, or hold Alt, and drag the notch round the screen\'s edges. Each edge remembers where you left it. Recentre puts it back in the middle of the edge it is on, or on the main screen\'s right-hand edge if the screen it was on has been unplugged.':'按住設定按鈕旁的圓點或按住 Alt，拖動瀏海沿螢幕邊緣移動。每條邊都會記住你放的位置。「重新置中」會將它放回目前所在邊緣的中間；如果它所在的螢幕已拔除，則會放回主螢幕的右側邊緣。',
   'The notch is back in the middle':'瀏海已回到中間',
   'App':'App',
   'App icon':'App 圖示',
   'Neither':'都不顯示',
-  'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Codenotch.':'時鐘旁邊的小圖示。在它上面按右鍵可開啟此視窗、重新整理讀數或結束 Codenotch。',
-  'Held on: the notch is hidden, so this icon is the only way left to reach Codenotch. Switch the notch back on first if you want to hide it.':'強制開啟：瀏海已被隱藏，因此該圖示是前往 Codenotch 的唯一方式。如果你想隱藏此圖示，請先重新開啟瀏海。',
-  'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Codenotch, so Codenotch will not let both of them be switched off at the same time.':'工作列圖示已保持開啟。在瀏海隱藏的情況下，它是開啟此視窗或結束 Codenotch 的唯一方式，因此 Codenotch 不允許同時關閉兩者。',
+  'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Ringside.':'時鐘旁邊的小圖示。在它上面按右鍵可開啟此視窗、重新整理讀數或結束 Ringside。',
+  'Held on: the notch is hidden, so this icon is the only way left to reach Ringside. Switch the notch back on first if you want to hide it.':'強制開啟：瀏海已被隱藏，因此該圖示是前往 Ringside 的唯一方式。如果你想隱藏此圖示，請先重新開啟瀏海。',
+  'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Ringside, so Ringside will not let both of them be switched off at the same time.':'工作列圖示已保持開啟。在瀏海隱藏的情況下，它是開啟此視窗或結束 Ringside 的唯一方式，因此 Ringside 不允許同時關閉兩者。',
   'Language':'語言',
   'Follow system':'跟隨系統',
-  'Sets the language used by Codenotch. “Follow system” uses the language Windows itself is set to.':'設定 Codenotch 使用的語言。「跟隨系統」會使用 Windows 本身的語言設定。',
-  'Open Codenotch at login':'登入時開啟 Codenotch',
-  'Codenotch opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Codenotch yourself.':'每次登入這部電腦時，Codenotch 都會自動開啟，並在背景靜默等待，直到編碼工作階段開始。關閉此選項後，你需要手動開啟 Codenotch。',
+  'Sets the language used by Ringside. “Follow system” uses the language Windows itself is set to.':'設定 Ringside 使用的語言。「跟隨系統」會使用 Windows 本身的語言設定。',
+  'Open Ringside at login':'登入時開啟 Ringside',
+  'Ringside opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Ringside yourself.':'每次登入這部電腦時，Ringside 都會自動開啟，並在背景靜默等待，直到編碼工作階段開始。關閉此選項後，你需要手動開啟 Ringside。',
   'Version':'版本',
   'Data folder':'資料資料夾',
   'Open folder':'開啟資料夾',
-  'Everything Codenotch remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.':'Codenotch 記住的所有內容都儲存在一個資料夾中：你的設定、它的日誌檔，以及你可以放入自訂圖示的「glyphs」資料夾。在檔案總管中開啟。',
+  'Everything Ringside remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.':'Ringside 記住的所有內容都儲存在一個資料夾中：你的設定、它的日誌檔，以及你可以放入自訂圖示的「glyphs」資料夾。在檔案總管中開啟。',
   'App designed and developed by':'App 設計與開發',
   'Saved':'已儲存',
   'System tray':'系統匣',
   'Close':'關閉',
-  'No icon in the system tray. Open Codenotch again from the Start menu to bring these settings back.':'系統匣中無圖示。請從「開始」功能表再次開啟 Codenotch 以還原這些設定。',
+  'No icon in the system tray. Open Ringside again from the Start menu to bring these settings back.':'系統匣中無圖示。請從「開始」功能表再次開啟 Ringside 以還原這些設定。',
   'Model data':'模型資料',
   'Edge':'邊緣',
   'Left':'左側',
@@ -819,12 +820,12 @@ const JA_STATIC = {
   'Up to date':'最新の状態です',
   'Could not check for updates':'アップデートを確認できませんでした',
   'Could not install the update':'アップデートをインストールできませんでした',
-  'Codenotch checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.':'Codenotch は起動後まもなく新しい Windows 版を確認します。署名済みの更新はここからインストールできます。それ以外は GitHub から公式インストーラーをダウンロードして実行してください。',
+  'Ringside checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.':'Ringside は起動後まもなく新しい Windows 版を確認します。署名済みの更新はここからインストールできます。それ以外は GitHub から公式インストーラーをダウンロードして実行してください。',
   'Settings sections':'設定セクション',
   'Accounts':'アカウント',
   'Appearance':'外観',
   'General':'一般',
-  'Quit Codenotch':'Codenotch を終了',
+  'Quit Ringside':'Ringside を終了',
   'Connected':'接続済み',
   'Not connected':'未接続',
   'These have no ring to place. Switch one on and it joins the end of the list above.':'これらには配置するリングがありません。オンにすると、上の一覧の末尾に加わります。',
@@ -837,8 +838,8 @@ const JA_STATIC = {
   'Gemini Models':'Gemini モデル',
   'Claude and GPT models':'Claude・GPT・Argon のモデル',
   'Claude, GPT and Argon models':'Claude・GPT・Argon のモデル',
-  'Let Claude Code notify Codenotch':'Claude Code から Codenotch に通知を送信する',
-  'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Codenotch a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.':'これをオンにすると、Claude Code の設定ファイルに数行が追加され、セッションの開始時、処理中、回答の待機中、および終了時に Claude Code が Codenotch に短いメッセージを送信するようになります。これにより、リングが回転したり、琥珀色のリングが点滅したりします。',
+  'Let Claude Code notify Ringside':'Claude Code から Ringside に通知を送信する',
+  'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Ringside a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.':'これをオンにすると、Claude Code の設定ファイルに数行が追加され、セッションの開始時、処理中、回答の待機中、および終了時に Claude Code が Ringside に短いメッセージを送信するようになります。これにより、リングが回転したり、琥珀色のリングが点滅したりします。',
   'Notch':'ノッチ',
   'Show':'表示',
   'Always show':'常に表示',
@@ -863,32 +864,32 @@ const JA_STATIC = {
   'Fold for full-screen apps':'フルスクリーンのアプリでは折りたたむ',
   'The notch folds away while a full-screen app is frontmost, and returns when you leave it. Off keeps it in place over full-screen apps.':'フルスクリーンのアプリが前面にある間、ノッチは折りたたまれ、離れると戻ります。オフにすると、フルスクリーンのアプリの上でもそのまま表示されます。',
   'Adaptive pill':'ピルの色を自動調整',
-  'While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Codenotch reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.':'ノッチが折りたたまれている間、ピルは背後の色に合わせて変わります。暗い背景では明るく、明るい背景では黒くなるので、見つけやすくなります。そのために Codenotch は、ピルの横にある画面の細い帯を1秒に2回読み取り、平均の明るさだけを残します。',
+  'While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Ringside reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.':'ノッチが折りたたまれている間、ピルは背後の色に合わせて変わります。暗い背景では明るく、明るい背景では黒くなるので、見つけやすくなります。そのために Ringside は、ピルの横にある画面の細い帯を1秒に2回読み取り、平均の明るさだけを残します。',
   'The notch stays open with every reading visible.':'ノッチは開いたままで、すべての読み取りが見えます。',
-  'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Codenotch keeps counting your usage either way.':'画面の右端にある黒いピルには、ツールごとに1つのリングが表示されます。オフにするとピルは消えますが、どちらにしても Codenotch は使用量のカウントを続けます。',
+  'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Ringside keeps counting your usage either way.':'画面の右端にある黒いピルには、ツールごとに1つのリングが表示されます。オフにするとピルは消えますが、どちらにしても Ringside は使用量のカウントを続けます。',
   'Recentre':'中央に戻す',
   'Hold the dots beside the settings button, or hold Alt, and drag the notch round the screen\'s edges. Each edge remembers where you left it. Recentre puts it back in the middle of the edge it is on, or on the main screen\'s right-hand edge if the screen it was on has been unplugged.':'設定ボタンの横の点をつかむか、Alt を押しながらノッチをドラッグすると、画面の端に沿って動かせます。位置は辺ごとに記憶されます。「中央に戻す」を使うと、現在配置されている端の中央に戻ります。もし配置されていた画面が取り外されている場合は、メイン画面の右端に戻ります。',
   'The notch is back in the middle':'ノッチが中央に戻りました',
   'App':'アプリ',
   'App icon':'アプリアイコン',
   'Neither':'どちらにも出さない',
-  'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Codenotch.':'時計のそばにある小さなアイコンです。右クリックするとこのウィンドウを開いたり、読み取りを更新したり、Codenotch を終了したりできます。',
-  'Held on: the notch is hidden, so this icon is the only way left to reach Codenotch. Switch the notch back on first if you want to hide it.':'保持オン: ノッチが非表示になっているため、Codenotch にアクセスできるのはこのアイコンだけです。このアイコンを非表示にしたい場合は、先にノッチをオンに戻してください。',
-  'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Codenotch, so Codenotch will not let both of them be switched off at the same time.':'タスクバーアイコンはオンのままです。ノッチが非表示の場合、このウィンドウを開いたり Codenotch を終了したりする唯一の手段となるため、Codenotch は両方を同時にオフにすることを許可しません。',
+  'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Ringside.':'時計のそばにある小さなアイコンです。右クリックするとこのウィンドウを開いたり、読み取りを更新したり、Ringside を終了したりできます。',
+  'Held on: the notch is hidden, so this icon is the only way left to reach Ringside. Switch the notch back on first if you want to hide it.':'保持オン: ノッチが非表示になっているため、Ringside にアクセスできるのはこのアイコンだけです。このアイコンを非表示にしたい場合は、先にノッチをオンに戻してください。',
+  'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Ringside, so Ringside will not let both of them be switched off at the same time.':'タスクバーアイコンはオンのままです。ノッチが非表示の場合、このウィンドウを開いたり Ringside を終了したりする唯一の手段となるため、Ringside は両方を同時にオフにすることを許可しません。',
   'Language':'言語',
   'Follow system':'システムに従う',
-  'Sets the language used by Codenotch. “Follow system” uses the language Windows itself is set to.':'Codenotch で使用する言語を設定します。「システムに従う」は、Windows 自体に設定されている言語を使用します。',
-  'Open Codenotch at login':'ログイン時に Codenotch を開く',
-  'Codenotch opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Codenotch yourself.':'このコンピューターにサインインするたびに Codenotch が自動的に開き、コーディングセッションが始まるまでバックグラウンドで静かに待機します。オフにすると、Codenotch を手動で開く必要があります。',
+  'Sets the language used by Ringside. “Follow system” uses the language Windows itself is set to.':'Ringside で使用する言語を設定します。「システムに従う」は、Windows 自体に設定されている言語を使用します。',
+  'Open Ringside at login':'ログイン時に Ringside を開く',
+  'Ringside opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Ringside yourself.':'このコンピューターにサインインするたびに Ringside が自動的に開き、コーディングセッションが始まるまでバックグラウンドで静かに待機します。オフにすると、Ringside を手動で開く必要があります。',
   'Version':'バージョン',
   'Data folder':'データフォルダー',
   'Open folder':'フォルダーを開く',
-  'Everything Codenotch remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.':'Codenotch が記憶するすべてのデータは1つのフォルダーに保存されます。設定、ログファイル、そして独自のアイコンをドロップできる「glyphs」フォルダーです。エクスプローラーで開きます。',
+  'Everything Ringside remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.':'Ringside が記憶するすべてのデータは1つのフォルダーに保存されます。設定、ログファイル、そして独自のアイコンをドロップできる「glyphs」フォルダーです。エクスプローラーで開きます。',
   'App designed and developed by':'デザインと開発',
   'Saved':'保存しました',
   'System tray':'システムトレイ',
   'Close':'閉じる',
-  'No icon in the system tray. Open Codenotch again from the Start menu to bring these settings back.':'システムトレイにアイコンを表示しません。これらの設定に戻るには、スタートメニューから Codenotch をもう一度開いてください。',
+  'No icon in the system tray. Open Ringside again from the Start menu to bring these settings back.':'システムトレイにアイコンを表示しません。これらの設定に戻るには、スタートメニューから Ringside をもう一度開いてください。',
   'Model data':'モデルのデータ'
 };
 const KO_STATIC = {
@@ -918,12 +919,12 @@ const KO_STATIC = {
   'Up to date':'최신 버전이에요',
   'Could not check for updates':'업데이트를 확인할 수 없어요',
   'Could not install the update':'업데이트를 설치할 수 없어요',
-  'Codenotch checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.':'Codenotch는 시작 직후 새 Windows 버전을 확인해요. 서명된 업데이트는 여기서 설치돼요. 그렇지 않으면 GitHub에서 공식 설치 프로그램을 다운로드해 실행하세요.',
+  'Ringside checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.':'Ringside는 시작 직후 새 Windows 버전을 확인해요. 서명된 업데이트는 여기서 설치돼요. 그렇지 않으면 GitHub에서 공식 설치 프로그램을 다운로드해 실행하세요.',
   'Settings sections':'설정 섹션',
   'Accounts':'계정',
   'Appearance':'모양',
   'General':'일반',
-  'Quit Codenotch':'Codenotch 종료',
+  'Quit Ringside':'Ringside 종료',
   'Connected':'연결됨',
   'Not connected':'연결되지 않음',
   'These have no ring to place. Switch one on and it joins the end of the list above.':'이 항목들은 아직 표시할 링이 없어요. 켜면 위 목록의 끝에 추가돼요.',
@@ -936,8 +937,8 @@ const KO_STATIC = {
   'Gemini Models':'Gemini 모델',
   'Claude and GPT models':'Claude, GPT 및 Argon 모델',
   'Claude, GPT and Argon models':'Claude, GPT 및 Argon 모델',
-  'Let Claude Code notify Codenotch':'Claude Code가 Codenotch에 알리도록 허용',
-  'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Codenotch a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.':'켜면 Claude Code 설정 파일에 몇 줄이 추가돼요. 그러면 세션이 시작될 때, 작업 중일 때, 사용자의 응답을 기다릴 때, 완료될 때 Claude Code가 Codenotch에 짧은 메시지를 보내요. 이 메시지로 링이 돌고 주황색 링이 깜박여요.',
+  'Let Claude Code notify Ringside':'Claude Code가 Ringside에 알리도록 허용',
+  'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Ringside a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.':'켜면 Claude Code 설정 파일에 몇 줄이 추가돼요. 그러면 세션이 시작될 때, 작업 중일 때, 사용자의 응답을 기다릴 때, 완료될 때 Claude Code가 Ringside에 짧은 메시지를 보내요. 이 메시지로 링이 돌고 주황색 링이 깜박여요.',
   'Notch':'노치',
   'Show':'표시',
   'Always show':'항상 표시',
@@ -962,7 +963,7 @@ const KO_STATIC = {
   'Fold for full-screen apps':'전체 화면 앱 사용 시 접기',
   'The notch folds away while a full-screen app is frontmost, and returns when you leave it. Off keeps it in place over full-screen apps.':'전체 화면 앱이 맨 앞에 있으면 노치를 접고 그 앱을 벗어나면 다시 표시해요. 끄면 전체 화면 앱 위에서도 그대로 표시해요.',
   'Adaptive pill':'적응형 필',
-  'While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Codenotch reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.':'노치가 접혀 있는 동안 필은 뒤의 배경에 맞춰 바뀌어요. 어두운 배경에서는 밝게, 밝은 배경에서는 검게 바뀌어 쉽게 찾을 수 있어요. 배경이 밝은지 어두운지 알아내려고 Codenotch는 필 옆의 좁은 화면 영역을 1초에 두 번 읽고 평균 밝기만 남겨요.',
+  'While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Ringside reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.':'노치가 접혀 있는 동안 필은 뒤의 배경에 맞춰 바뀌어요. 어두운 배경에서는 밝게, 밝은 배경에서는 검게 바뀌어 쉽게 찾을 수 있어요. 배경이 밝은지 어두운지 알아내려고 Ringside는 필 옆의 좁은 화면 영역을 1초에 두 번 읽고 평균 밝기만 남겨요.',
   'The notch stays open with every reading visible.':'노치를 열어 두고 모든 측정값을 표시해요.',
   'Edge':'가장자리',
   'Left':'왼쪽',
@@ -977,30 +978,30 @@ const KO_STATIC = {
   'Lies flat along the bottom edge, with the card opening above it.':'화면 아래쪽 가장자리에 가로로 눕고 카드는 위로 열려요.',
   'Which screen the notch lives on.':'노치를 표시할 화면이에요.',
   'this screen cannot be remembered by name':'이 화면은 이름으로 기억할 수 없어요',
-  'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Codenotch keeps counting your usage either way.':'화면 오른쪽 가장자리에 있는 검은색 필로, 도구마다 링이 하나씩 있어요. 끄면 필이 사라지지만 Codenotch는 켜든 끄든 사용량을 계속 계산해요.',
+  'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Ringside keeps counting your usage either way.':'화면 오른쪽 가장자리에 있는 검은색 필로, 도구마다 링이 하나씩 있어요. 끄면 필이 사라지지만 Ringside는 켜든 끄든 사용량을 계속 계산해요.',
   'Recentre':'가운데로 되돌리기',
   'Hold the dots beside the settings button, or hold Alt, and drag the notch round the screen\'s edges. Each edge remembers where you left it. Recentre puts it back in the middle of the edge it is on, or on the main screen\'s right-hand edge if the screen it was on has been unplugged.':'설정 버튼 옆의 점을 잡거나 Alt 키를 누른 채 노치를 드래그하면 화면 가장자리를 따라 옮길 수 있어요. 가장자리마다 마지막 위치를 기억해요. \'가운데로 되돌리기\'를 사용하면 지금 있는 가장자리의 가운데로 돌아가지만 노치가 있던 화면이 연결이 끊겼으면 주 화면의 오른쪽 가장자리로 가요.',
   'The notch is back in the middle':'노치가 가운데로 돌아왔어요',
   'App':'앱',
   'App icon':'앱 아이콘',
   'Neither':'표시 안 함',
-  'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Codenotch.':'시계 옆에 있는 작은 아이콘이에요. 마우스 오른쪽 버튼을 클릭하면 이 창을 열거나 측정값을 새로 고치거나 Codenotch를 종료할 수 있어요.',
-  'Held on: the notch is hidden, so this icon is the only way left to reach Codenotch. Switch the notch back on first if you want to hide it.':'유지됨: 노치가 숨겨져 있으므로 이 아이콘으로만 Codenotch에 접근할 수 있어요. 이 아이콘을 숨기려면 먼저 노치를 다시 켜세요.',
-  'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Codenotch, so Codenotch will not let both of them be switched off at the same time.':'작업 표시줄 아이콘을 켠 상태로 뒀어요. 노치가 숨겨져 있을 때는 이 아이콘으로만 이 창을 열거나 Codenotch를 종료할 수 있어요. 그래서 노치와 이 아이콘을 동시에 끌 수는 없어요.',
+  'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Ringside.':'시계 옆에 있는 작은 아이콘이에요. 마우스 오른쪽 버튼을 클릭하면 이 창을 열거나 측정값을 새로 고치거나 Ringside를 종료할 수 있어요.',
+  'Held on: the notch is hidden, so this icon is the only way left to reach Ringside. Switch the notch back on first if you want to hide it.':'유지됨: 노치가 숨겨져 있으므로 이 아이콘으로만 Ringside에 접근할 수 있어요. 이 아이콘을 숨기려면 먼저 노치를 다시 켜세요.',
+  'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Ringside, so Ringside will not let both of them be switched off at the same time.':'작업 표시줄 아이콘을 켠 상태로 뒀어요. 노치가 숨겨져 있을 때는 이 아이콘으로만 이 창을 열거나 Ringside를 종료할 수 있어요. 그래서 노치와 이 아이콘을 동시에 끌 수는 없어요.',
   'Language':'언어',
   'Follow system':'시스템 따르기',
-  'Sets the language used by Codenotch. “Follow system” uses the language Windows itself is set to.':'Codenotch에서 사용할 언어를 설정해요. "시스템 따르기"는 Windows에 설정된 언어를 따라요.',
-  'Open Codenotch at login':'로그인 시 Codenotch 열기',
-  'Codenotch opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Codenotch yourself.':'이 컴퓨터에 로그인할 때마다 Codenotch가 자동으로 열리며 코딩 세션이 시작될 때까지 백그라운드에서 조용히 대기해요. 이 기능을 끄면 Codenotch를 직접 열어야 해요.',
+  'Sets the language used by Ringside. “Follow system” uses the language Windows itself is set to.':'Ringside에서 사용할 언어를 설정해요. "시스템 따르기"는 Windows에 설정된 언어를 따라요.',
+  'Open Ringside at login':'로그인 시 Ringside 열기',
+  'Ringside opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Ringside yourself.':'이 컴퓨터에 로그인할 때마다 Ringside가 자동으로 열리며 코딩 세션이 시작될 때까지 백그라운드에서 조용히 대기해요. 이 기능을 끄면 Ringside를 직접 열어야 해요.',
   'Version':'버전',
   'Data folder':'데이터 폴더',
   'Open folder':'폴더 열기',
-  'Everything Codenotch remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.':'Codenotch가 기억하는 모든 항목은 한 폴더에 저장돼요. 설정, 로그 파일, 사용자 지정 아이콘을 넣을 수 있는 "glyphs" 폴더가 여기에 있어요. 파일 탐색기에서 이 폴더를 열어요.',
+  'Everything Ringside remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.':'Ringside가 기억하는 모든 항목은 한 폴더에 저장돼요. 설정, 로그 파일, 사용자 지정 아이콘을 넣을 수 있는 "glyphs" 폴더가 여기에 있어요. 파일 탐색기에서 이 폴더를 열어요.',
   'App designed and developed by':'앱 디자인 및 개발',
   'Saved':'저장됨',
   'System tray':'시스템 트레이',
   'Close':'닫기',
-  'No icon in the system tray. Open Codenotch again from the Start menu to bring these settings back.':'시스템 트레이에 아이콘이 없어요. 이 설정 창을 다시 열려면 시작 메뉴에서 Codenotch를 여세요.',
+  'No icon in the system tray. Open Ringside again from the Start menu to bring these settings back.':'시스템 트레이에 아이콘이 없어요. 이 설정 창을 다시 열려면 시작 메뉴에서 Ringside를 여세요.',
   'Model data':'모델 데이터',
   'Show remaining instead of used':'사용량 대신 남은 양 표시',
   'The figure under each ring reads what is left — 87% instead of 13% used, the same number the card prints beside it. The rings themselves still fill by what is spent.':'각 링 아래 수치는 남은 양이에요. 13%를 썼으면 87%로 표시해요. 카드에 표시되는 수치도 이와 같지만 링은 그대로 사용한 양만큼 채워져요.',
@@ -1038,12 +1039,12 @@ const UK_STATIC = {
   'Up to date':'Актуальна версія',
   'Could not check for updates':'Не вдалося перевірити оновлення',
   'Could not install the update':'Не вдалося встановити оновлення',
-  'Codenotch checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.':'Codenotch перевіряє нові версії для Windows невдовзі після запуску. Підписані оновлення встановлюються тут; інакше завантажте й запустіть офіційний інсталятор з GitHub.',
+  'Ringside checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.':'Ringside перевіряє нові версії для Windows невдовзі після запуску. Підписані оновлення встановлюються тут; інакше завантажте й запустіть офіційний інсталятор з GitHub.',
   'Settings sections':'Розділи налаштувань',
   'Accounts':'Акаунти',
   'Appearance':'Зовнішній вигляд',
   'General':'Загальні',
-  'Quit Codenotch':'Вийти з Codenotch',
+  'Quit Ringside':'Вийти з Ringside',
   'Connected':'Підключені',
   'Not connected':'Не підключені',
   'These have no ring to place. Switch one on and it joins the end of the list above.':'У цих немає кільця для розміщення. Увімкніть будь-який — і він стане в кінець списку вище.',
@@ -1056,8 +1057,8 @@ const UK_STATIC = {
   'Gemini Models':'Моделі Gemini',
   'Claude and GPT models':'Моделі Claude, GPT і Argon',
   'Claude, GPT and Argon models':'Моделі Claude, GPT і Argon',
-  'Let Claude Code notify Codenotch':'Дозволити Claude Code сповіщати Codenotch',
-  'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Codenotch a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.':'Коли це ввімкнено, у файл налаштувань Claude Code додається кілька рядків, щоб він надсилав Codenotch коротке повідомлення на початку сесії, під час роботи, коли чекає на вашу відповідь і коли завершує. Саме завдяки цьому кільце обертається, а бурштинове пульсує.',
+  'Let Claude Code notify Ringside':'Дозволити Claude Code сповіщати Ringside',
+  'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Ringside a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.':'Коли це ввімкнено, у файл налаштувань Claude Code додається кілька рядків, щоб він надсилав Ringside коротке повідомлення на початку сесії, під час роботи, коли чекає на вашу відповідь і коли завершує. Саме завдяки цьому кільце обертається, а бурштинове пульсує.',
   'Notch':'Виріз',
   'Show':'Показувати',
   'Always show':'Показувати завжди',
@@ -1082,7 +1083,7 @@ const UK_STATIC = {
   'Fold for full-screen apps':'Згортати для повноекранних застосунків',
   'The notch folds away while a full-screen app is frontmost, and returns when you leave it. Off keeps it in place over full-screen apps.':'Виріз згортається, поки попереду повноекранний застосунок, і повертається, коли ви його залишите. Вимкнено — виріз лишається поверх повноекранних застосунків.',
   'Adaptive pill':'Адаптивна смужка',
-  'While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Codenotch reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.':'Поки виріз згорнуто, смужка підлаштовується під тло: світла на темному, чорна на світлому, щоб її було легко знайти. Для цього Codenotch двічі на секунду зчитує вузьку ділянку екрана поруч із нею і зберігає лише її середню яскравість.',
+  'While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Ringside reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.':'Поки виріз згорнуто, смужка підлаштовується під тло: світла на темному, чорна на світлому, щоб її було легко знайти. Для цього Ringside двічі на секунду зчитує вузьку ділянку екрана поруч із нею і зберігає лише її середню яскравість.',
   'The notch stays open with every reading visible.':'Виріз лишається відкритим, усі показники видно.',
   'Edge':'Край',
   'Left':'Ліворуч',
@@ -1098,29 +1099,29 @@ const UK_STATIC = {
   'Which screen the notch lives on.':'На якому екрані живе виріз.',
   'this screen cannot be remembered by name':'цей екран неможливо запамʼятати за назвою',
   'Hold the dots beside the settings button, or hold Alt, and drag the notch round the screen\'s edges. Each edge remembers where you left it. Recentre puts it back in the middle of the edge it is on, or on the main screen\'s right-hand edge if the screen it was on has been unplugged.':'Утримуйте точки біля кнопки налаштувань або клавішу Alt і перетягніть виріз уздовж країв екрана. Кожен край памʼятає останнє положення. Кнопка «Центрувати» повертає його на середину поточного краю або на правий край основного екрана, якщо екран, на якому він був, відʼєднано.',
-  'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Codenotch keeps counting your usage either way.':'Чорна панель біля правого краю екрана, по кільцю на кожен інструмент. Якщо вимкнути, панель зникне — але використання Codenotch рахує в будь-якому разі.',
+  'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Ringside keeps counting your usage either way.':'Чорна панель біля правого краю екрана, по кільцю на кожен інструмент. Якщо вимкнути, панель зникне — але використання Ringside рахує в будь-якому разі.',
   'Recentre':'Центрувати',
   'The notch is back in the middle':'Виріз повернувся в центр',
   'App':'Застосунок',
   'App icon':'Значок застосунку',
   'Neither':'Ніде',
-  'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Codenotch.':'Невеликий значок унизу біля годинника. Клацання правою кнопкою відкриває це вікно, оновлює показники або завершує роботу Codenotch.',
-  'Held on: the notch is hidden, so this icon is the only way left to reach Codenotch. Switch the notch back on first if you want to hide it.':'Лишено ввімкненим: виріз приховано, тож цей значок — єдиний спосіб дістатися до Codenotch. Щоб сховати значок, спершу увімкніть виріз назад.',
-  'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Codenotch, so Codenotch will not let both of them be switched off at the same time.':'Значок на панелі задач лишено ввімкненим. Коли виріз приховано, це єдиний спосіб відкрити це вікно чи завершити роботу Codenotch, тож вимкнути обидва одночасно застосунок не дасть.',
+  'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Ringside.':'Невеликий значок унизу біля годинника. Клацання правою кнопкою відкриває це вікно, оновлює показники або завершує роботу Ringside.',
+  'Held on: the notch is hidden, so this icon is the only way left to reach Ringside. Switch the notch back on first if you want to hide it.':'Лишено ввімкненим: виріз приховано, тож цей значок — єдиний спосіб дістатися до Ringside. Щоб сховати значок, спершу увімкніть виріз назад.',
+  'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Ringside, so Ringside will not let both of them be switched off at the same time.':'Значок на панелі задач лишено ввімкненим. Коли виріз приховано, це єдиний спосіб відкрити це вікно чи завершити роботу Ringside, тож вимкнути обидва одночасно застосунок не дасть.',
   'Language':'Мова',
   'Follow system':'Як у системі',
-  'Sets the language used by Codenotch. “Follow system” uses the language Windows itself is set to.':'Задає мову Codenotch. Варіант «Як у системі» бере мову, вибрану в самій Windows.',
-  'Open Codenotch at login':'Відкривати Codenotch під час входу',
-  'Codenotch opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Codenotch yourself.':'Codenotch відкривається сам щоразу, коли ви входите на цей компʼютер, і тихо чекає у фоні, доки не почнеться сесія розробки. Якщо вимкнути, відкривати Codenotch доведеться вручну.',
+  'Sets the language used by Ringside. “Follow system” uses the language Windows itself is set to.':'Задає мову Ringside. Варіант «Як у системі» бере мову, вибрану в самій Windows.',
+  'Open Ringside at login':'Відкривати Ringside під час входу',
+  'Ringside opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Ringside yourself.':'Ringside відкривається сам щоразу, коли ви входите на цей компʼютер, і тихо чекає у фоні, доки не почнеться сесія розробки. Якщо вимкнути, відкривати Ringside доведеться вручну.',
   'Version':'Версія',
   'Data folder':'Тека даних',
   'Open folder':'Відкрити теку',
-  'Everything Codenotch remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.':'Усе, що памʼятає Codenotch, лежить в одній теці: ваші налаштування, його журнал і тека «glyphs», куди можна покласти власні значки. Відкривається у Провіднику.',
+  'Everything Ringside remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.':'Усе, що памʼятає Ringside, лежить в одній теці: ваші налаштування, його журнал і тека «glyphs», куди можна покласти власні значки. Відкривається у Провіднику.',
   'App designed and developed by':'Дизайн і розробка застосунку —',
   'Saved':'Збережено',
   'System tray':'Область сповіщень',
   'Close':'Закрити',
-  'No icon in the system tray. Open Codenotch again from the Start menu to bring these settings back.':'Значка в області сповіщень немає. Відкрийте Codenotch знову з меню «Пуск», щоб повернути ці налаштування.',
+  'No icon in the system tray. Open Ringside again from the Start menu to bring these settings back.':'Значка в області сповіщень немає. Відкрийте Ringside знову з меню «Пуск», щоб повернути ці налаштування.',
   'Model data':'Дані моделі',
   'English':'English',
   'Русский':'Русский'
@@ -1154,12 +1155,12 @@ const ES_STATIC = {
   'Up to date':'Actualizado',
   'Could not check for updates':'No se pudieron buscar actualizaciones',
   'Could not install the update':'No se pudo instalar la actualización',
-  'Codenotch checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.':'Codenotch busca nuevas versiones para Windows poco después de abrirse. Las actualizaciones firmadas se instalan aquí; si no, descarga y ejecuta el instalador oficial desde GitHub.',
+  'Ringside checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.':'Ringside busca nuevas versiones para Windows poco después de abrirse. Las actualizaciones firmadas se instalan aquí; si no, descarga y ejecuta el instalador oficial desde GitHub.',
   'Settings sections':'Secciones de ajustes',
   'Accounts':'Cuentas',
   'Appearance':'Apariencia',
   'General':'General',
-  'Quit Codenotch':'Salir de Codenotch',
+  'Quit Ringside':'Salir de Ringside',
   'Connected':'Conectado',
   'Not connected':'No conectado',
   'These have no ring to place. Switch one on and it joins the end of the list above.':'Estos no tienen anillo que colocar. Activa uno y se añadirá al final de la lista de arriba.',
@@ -1172,8 +1173,8 @@ const ES_STATIC = {
   'Gemini Models':'Modelos Gemini',
   'Claude and GPT models':'Modelos Claude, GPT y Argon',
   'Claude, GPT and Argon models':'Modelos Claude, GPT y Argon',
-  'Let Claude Code notify Codenotch':'Dejar que Claude Code avise a Codenotch',
-  'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Codenotch a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.':'Al activarlo se añaden unas líneas al archivo de ajustes de Claude Code para que envíe a Codenotch un mensaje breve cuando una sesión empieza, cuando está trabajando, cuando espera tu respuesta y cuando termina. Eso es lo que hace girar el anillo y latir el anillo ámbar.',
+  'Let Claude Code notify Ringside':'Dejar que Claude Code avise a Ringside',
+  'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Ringside a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.':'Al activarlo se añaden unas líneas al archivo de ajustes de Claude Code para que envíe a Ringside un mensaje breve cuando una sesión empieza, cuando está trabajando, cuando espera tu respuesta y cuando termina. Eso es lo que hace girar el anillo y latir el anillo ámbar.',
   'Notch':'Notch',
   'Show':'Mostrar',
   'Always show':'Mostrar siempre',
@@ -1198,7 +1199,7 @@ const ES_STATIC = {
   'Fold for full-screen apps':'Plegar en pantalla completa',
   'The notch folds away while a full-screen app is frontmost, and returns when you leave it. Off keeps it in place over full-screen apps.':'El notch se pliega mientras una app en pantalla completa está al frente y vuelve cuando sales de ella. Desactivado, se queda en su sitio sobre las apps en pantalla completa.',
   'Adaptive pill':'Cápsula adaptable',
-  'While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Codenotch reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.':'Con el notch plegado, su cápsula se adapta a lo que tiene detrás: clara sobre un fondo oscuro y negra sobre uno claro, para que siga siendo fácil de encontrar. Para saberlo, Codenotch lee dos veces por segundo una franja estrecha de la pantalla junto a la cápsula y solo guarda su brillo medio.',
+  'While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Ringside reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.':'Con el notch plegado, su cápsula se adapta a lo que tiene detrás: clara sobre un fondo oscuro y negra sobre uno claro, para que siga siendo fácil de encontrar. Para saberlo, Ringside lee dos veces por segundo una franja estrecha de la pantalla junto a la cápsula y solo guarda su brillo medio.',
   'The notch stays open with every reading visible.':'El notch permanece abierto con todas las lecturas a la vista.',
   'Edge':'Borde',
   'Left':'Izquierda',
@@ -1213,30 +1214,30 @@ const ES_STATIC = {
   'Lies flat along the bottom edge, with the card opening above it.':'En horizontal a lo largo del borde inferior, con la tarjeta abriéndose encima.',
   'Which screen the notch lives on.':'En qué pantalla está el notch.',
   'this screen cannot be remembered by name':'esta pantalla no se puede recordar por su nombre',
-  'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Codenotch keeps counting your usage either way.':'La cápsula negra junto al borde derecho de la pantalla, con un anillo por herramienta. Si lo desactivas, la cápsula desaparece; Codenotch sigue contando tu uso de todos modos.',
+  'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Ringside keeps counting your usage either way.':'La cápsula negra junto al borde derecho de la pantalla, con un anillo por herramienta. Si lo desactivas, la cápsula desaparece; Ringside sigue contando tu uso de todos modos.',
   'Recentre':'Centrar',
   'Hold the dots beside the settings button, or hold Alt, and drag the notch round the screen\'s edges. Each edge remembers where you left it. Recentre puts it back in the middle of the edge it is on, or on the main screen\'s right-hand edge if the screen it was on has been unplugged.':'Mantén pulsados los puntos junto al botón de ajustes, o mantén pulsada Alt, y arrastra el notch por los bordes de la pantalla. Cada borde recuerda dónde lo dejaste. Centrar lo devuelve al centro de su borde, o al borde derecho de la pantalla principal si la pantalla en la que estaba se desconectó.',
   'The notch is back in the middle':'El notch volvió al centro',
   'App':'App',
   'App icon':'Icono de la app',
   'Neither':'Ninguno',
-  'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Codenotch.':'El icono pequeño junto al reloj. Con clic derecho abre esta ventana, actualiza las lecturas o sale de Codenotch.',
-  'Held on: the notch is hidden, so this icon is the only way left to reach Codenotch. Switch the notch back on first if you want to hide it.':'Se mantiene activado: el notch está oculto, así que este icono es la única forma de llegar a Codenotch. Vuelve a activar el notch si quieres ocultarlo.',
-  'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Codenotch, so Codenotch will not let both of them be switched off at the same time.':'El icono de la barra de tareas se mantuvo activado. Con el notch oculto, es la única forma de abrir esta ventana o salir de Codenotch, así que Codenotch no deja desactivar ambos a la vez.',
+  'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Ringside.':'El icono pequeño junto al reloj. Con clic derecho abre esta ventana, actualiza las lecturas o sale de Ringside.',
+  'Held on: the notch is hidden, so this icon is the only way left to reach Ringside. Switch the notch back on first if you want to hide it.':'Se mantiene activado: el notch está oculto, así que este icono es la única forma de llegar a Ringside. Vuelve a activar el notch si quieres ocultarlo.',
+  'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Ringside, so Ringside will not let both of them be switched off at the same time.':'El icono de la barra de tareas se mantuvo activado. Con el notch oculto, es la única forma de abrir esta ventana o salir de Ringside, así que Ringside no deja desactivar ambos a la vez.',
   'Language':'Idioma',
   'Follow system':'Según el sistema',
-  'Sets the language used by Codenotch. “Follow system” uses the language Windows itself is set to.':'Define el idioma de Codenotch. “Según el sistema” usa el idioma configurado en Windows.',
-  'Open Codenotch at login':'Abrir Codenotch al iniciar sesión',
-  'Codenotch opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Codenotch yourself.':'Codenotch se abre solo cada vez que inicias sesión en este equipo y espera en segundo plano hasta que empieza una sesión de programación. Si lo desactivas, tendrás que abrir Codenotch tú mismo.',
+  'Sets the language used by Ringside. “Follow system” uses the language Windows itself is set to.':'Define el idioma de Ringside. “Según el sistema” usa el idioma configurado en Windows.',
+  'Open Ringside at login':'Abrir Ringside al iniciar sesión',
+  'Ringside opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Ringside yourself.':'Ringside se abre solo cada vez que inicias sesión en este equipo y espera en segundo plano hasta que empieza una sesión de programación. Si lo desactivas, tendrás que abrir Ringside tú mismo.',
   'Version':'Versión',
   'Data folder':'Carpeta de datos',
   'Open folder':'Abrir carpeta',
-  'Everything Codenotch remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.':'Todo lo que Codenotch recuerda está en una carpeta: tus ajustes, su archivo de registro y la carpeta "glyphs", donde puedes poner tus propios iconos. Se abre en el Explorador de archivos.',
+  'Everything Ringside remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.':'Todo lo que Ringside recuerda está en una carpeta: tus ajustes, su archivo de registro y la carpeta "glyphs", donde puedes poner tus propios iconos. Se abre en el Explorador de archivos.',
   'App designed and developed by':'App diseñada y desarrollada por',
   'Saved':'Guardado',
   'System tray':'Bandeja del sistema',
   'Close':'Cerrar',
-  'No icon in the system tray. Open Codenotch again from the Start menu to bring these settings back.':'Sin icono en la bandeja del sistema. Vuelve a abrir Codenotch desde el menú Inicio para recuperar estos ajustes.',
+  'No icon in the system tray. Open Ringside again from the Start menu to bring these settings back.':'Sin icono en la bandeja del sistema. Vuelve a abrir Ringside desde el menú Inicio para recuperar estos ajustes.',
   'Model data':'Datos del modelo',
   'English':'English',
   'Русский':'Русский',
@@ -1246,7 +1247,212 @@ const ES_STATIC = {
   'The card adds how far a timed window is ahead of its clock — 12% deficit means 12 points more spent than the time gone would allow.':'La tarjeta añade cuánto va una ventana por delante de su reloj: 12% de déficit significa 12 puntos más gastados de lo que permitiría el tiempo transcurrido.',
   'The figure under each ring reads what is left — 87% instead of 13% used, the same number the card prints beside it. The rings themselves still fill by what is spent.':'La cifra bajo cada anillo muestra lo que queda: 87% en lugar de 13% usado, el mismo número que la tarjeta muestra al lado. Los anillos se siguen llenando según lo gastado.'
 };
-const STATIC_TEXT = { 'pt-BR': PT_BR_STATIC, ru: RU_STATIC, zh: ZH_STATIC, 'zh-Hant': ZH_HANT_STATIC, ja: JA_STATIC, ko: KO_STATIC, uk: UK_STATIC, es: ES_STATIC };
+const TR_STATIC = {
+  'Colour transition':'Renk değişimi',
+  'Hard step':'Keskin geçiş',
+  'Colour ramp':'Renk geçişi',
+  'Ample, watch and critical each stay one flat colour, jumping between them at the limits below.':'Bol, izleme ve kritik düzeylerinin her biri tek bir düz renkte kalır; renk, aşağıdaki eşiklerde birinden diğerine atlar.',
+  'The colour blends continuously from ample to critical across the full range, turning yellow at the watch limit below.':'Renk, tüm aralık boyunca bol düzeyinden kritiğe kesintisiz geçer ve aşağıdaki izleme eşiğinde sarıya döner.',
+  'Usage Limits':'Kullanım Limitleri',
+  'Watch limit':'İzleme eşiği',
+  'Critical limit':'Kritik eşik',
+  'Reset to defaults':'Varsayılanlara sıfırla',
+  'With the colour ramp on, the ring only turns red at 100%, so the critical limit applies under Hard step.':"Renk geçişi açıkken halka yalnızca %100'de kırmızıya döner; bu yüzden kritik eşik Keskin geçiş seçiliyken uygulanır.",
+  'Theme':'Tema',
+  'System':'Sistem',
+  'Light':'Açık',
+  'Dark':'Koyu',
+  'The notch and this window follow the Windows app colour.':'Çentik ve bu pencere Windows uygulama rengini izler.',
+  'A light notch and card, whatever Windows is set to.':'Windows ayarı ne olursa olsun açık renkli çentik ve kart.',
+  'The dark notch, whatever Windows is set to.':'Windows ayarı ne olursa olsun koyu çentik.',
+  'Updates':'Güncellemeler',
+  'Check for updates':'Güncellemeleri denetle',
+  'Update':'Güncelle',
+  'Download installer':'Yükleyiciyi indir',
+  'Checking…':'Denetleniyor…',
+  'Installing…':'Yükleniyor…',
+  'Up to date':'Güncel',
+  'Could not check for updates':'Güncellemeler denetlenemedi',
+  'Could not install the update':'Güncelleme yüklenemedi',
+  'Ringside checks for new Windows releases shortly after it starts. Signed updates install here; otherwise download and run the official installer from GitHub.':"Ringside açıldıktan kısa süre sonra yeni Windows sürümlerini denetler. İmzalı güncellemeler buradan yüklenir; aksi durumda resmi yükleyiciyi GitHub'dan indirip çalıştırın.",
+  'Settings sections':'Ayar bölümleri',
+  'Close':'Kapat',
+  'Accounts':'Hesaplar',
+  'Appearance':'Görünüm',
+  'General':'Genel',
+  'Quit Ringside':"Ringside'dan Çık",
+  'Connected':'Bağlı',
+  'Not connected':'Bağlı değil',
+  'These have no ring to place. Switch one on and it joins the end of the list above.':'Bunların yerleştirilecek halkası yok. Birini açarsanız yukarıdaki listenin sonuna eklenir.',
+  'One provider always stays ticked, so the pill is never empty.':'Kapsül hiç boş kalmasın diye bir sağlayıcı her zaman işaretli kalır.',
+  'At least one provider stays on the notch':'Çentikte en az bir sağlayıcı kalır',
+  'Notch reads':'Çentikte gösterilen',
+  'Model data':'Model verisi',
+  'Automatic':'Otomatik',
+  '5-Hour Limit':'5 Saatlik Limit',
+  'Weekly Limit':'Haftalık Limit',
+  'Gemini Models':'Gemini Modelleri',
+  'Claude and GPT models':'Claude ve GPT modelleri',
+  'Claude, GPT and Argon models':'Claude, GPT ve Argon modelleri',
+  'Let Claude Code notify Ringside':"Claude Code, Ringside'a bildirim göndersin",
+  'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Ringside a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.':"Bunu açmak Claude Code ayar dosyanıza birkaç satır ekler; böylece Claude Code bir oturum başladığında, çalışırken, yanıtınızı beklerken ve bittiğinde Ringside'a kısa bir ileti gönderir. Halkanın dönmesini ve sarı halkanın yanıp sönmesini bu sağlar.",
+  'Notch':'Çentik',
+  'Show':'Göster',
+  'Always show':'Her zaman',
+  'Hide':'Gizle',
+  'Size':'Boyut',
+  'Small':'Küçük',
+  'Medium':'Orta',
+  'Large':'Büyük',
+  'Takes the least room on the edge. Readable, but not from across the desk.':'Kenarda en az yeri kaplar. Okunur, ama masanın öbür ucundan değil.',
+  'The size the notch was drawn at.':'Çentiğin tasarlandığı boyut.',
+  'Easier to read at a glance, and harder to ignore.':'Bir bakışta okunması daha kolay, görmezden gelmesi daha zor.',
+  'Weekly ring':'Haftalık halka',
+  'Dashed weekly ring':'Kesikli haftalık halka',
+  'Off':'Kapalı',
+  'Inside':'İçeride',
+  'Outside':'Dışarıda',
+  'One ring per provider, showing the headline limit. The weekly allowance stays in the hover card.':'Sağlayıcı başına bir halka, ana limiti gösterir. Haftalık kota, üzerine gelince açılan kartta kalır.',
+  'A thinner ring for the weekly limit, drawn inside the main one. It shares the gap with the working indicator.':'Haftalık limit için ana halkanın içine çizilen daha ince bir halka. Boşluğu çalışma göstergesiyle paylaşır.',
+  'A thinner ring for the weekly limit, drawn around the main one, in the margin between the ring and the notch edge.':'Haftalık limit için ana halkanın çevresine, halka ile çentik kenarı arasındaki boşluğa çizilen daha ince bir halka.',
+  'Show on hover':'Üzerine gelince',
+  'A small pill at the screen edge that opens when you reach it.':'Ekran kenarında, imleçle ulaştığınızda açılan küçük bir kapsül.',
+  'Fold for full-screen apps':'Tam ekran uygulamalarda gizlen',
+  'The notch folds away while a full-screen app is frontmost, and returns when you leave it. Off keeps it in place over full-screen apps.':'Tam ekran bir uygulama öndeyken çentik gizlenir, ondan çıktığınızda geri gelir. Kapalı seçilirse tam ekran uygulamaların üzerinde yerinde kalır.',
+  'Adaptive pill':'Uyarlanan kapsül',
+  'While the notch is folded, its pill follows what is behind it: light over a dark background, black over a light one, so it stays easy to find. To tell, Ringside reads a thin strip of the screen beside the pill twice a second and keeps only its average brightness.':'Çentik katlıyken kapsülü arkasındakine uyar: koyu zemin üzerinde açık, açık zemin üzerinde siyah olur; böylece kolay bulunur. Bunu anlamak için Ringside saniyede iki kez kapsülün yanındaki ince bir ekran şeridini okur ve yalnızca ortalama parlaklığını tutar.',
+  'The notch stays open with every reading visible.':'Çentik tüm veriler görünür şekilde açık kalır.',
+  'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Ringside keeps counting your usage either way.':'Ekranın sağ kenarındaki, her araç için bir halka taşıyan siyah kapsül. Kapatırsanız kapsül kaybolur; Ringside kullanımınızı her durumda saymayı sürdürür.',
+  'Recentre':'Ortala',
+  "Hold the dots beside the settings button, or hold Alt, and drag the notch round the screen's edges. Each edge remembers where you left it. Recentre puts it back in the middle of the edge it is on, or on the main screen's right-hand edge if the screen it was on has been unplugged.":'Ayarlar düğmesinin yanındaki noktaları veya Alt tuşunu basılı tutup çentiği ekranın kenarlarında sürükleyin. Her kenar onu nerede bıraktığınızı hatırlar. Ortala, bulunduğu kenarın ortasına, bulunduğu ekran çıkarılmışsa ana ekranın sağ kenarına geri koyar.',
+  'Edge':'Kenar',
+  'Left':'Sol',
+  'Right':'Sağ',
+  'Top':'Üst',
+  'Bottom':'Alt',
+  'Stands upright on the left-hand edge, with the card opening to its right.':'Sol kenarda dik durur, kart sağına açılır.',
+  'Stands upright on the right-hand edge, the side it was drawn for.':'Tasarlandığı taraf olan sağ kenarda dik durur.',
+  'Lies flat along the top edge, with the card opening below it.':'Üst kenar boyunca yatay durur, kart altına açılır.',
+  'Lies flat along the bottom edge, with the card opening above it.':'Alt kenar boyunca yatay durur, kart üstüne açılır.',
+  'Screen':'Ekran',
+  'Main':'Ana',
+  'Which screen the notch lives on.':'Çentiğin hangi ekranda duracağı.',
+  'this screen cannot be remembered by name':'bu ekran adıyla hatırlanamıyor',
+  'The notch is back in the middle':'Çentik yeniden ortada',
+  'App':'Uygulama',
+  'App icon':'Uygulama simgesi',
+  'System tray':'Sistem tepsisi',
+  'Neither':'Hiçbiri',
+  'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Ringside.':"Saatin yanındaki küçük simge. Sağ tıklayınca bu pencereyi açar, verileri yeniler veya Ringside'dan çıkar.",
+  'No icon in the system tray. Open Ringside again from the Start menu to bring these settings back.':"Sistem tepsisinde simge yok. Bu ayarları geri getirmek için Ringside'ı Başlat menüsünden yeniden açın.",
+  'Held on: the notch is hidden, so this icon is the only way left to reach Ringside. Switch the notch back on first if you want to hide it.':"Açık tutuluyor: çentik gizli olduğundan Ringside'a ulaşmanın tek yolu bu simge. Gizlemek istiyorsanız önce çentiği yeniden açın.",
+  'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Ringside, so Ringside will not let both of them be switched off at the same time.':"Tepsi simgesi açık bırakıldı. Çentik gizliyken bu pencereyi açmanın veya Ringside'dan çıkmanın tek yolu o olduğundan Ringside ikisinin birden kapatılmasına izin vermez.",
+  'Language':'Dil',
+  'Follow system':'Sistemi izle',
+  'English':'English',
+  'Русский':'Русский',
+  'Sets the language used by Ringside. “Follow system” uses the language Windows itself is set to.':"Ringside'ın kullandığı dili belirler. “Sistemi izle”, Windows'un ayarlı olduğu dili kullanır.",
+  'Open Ringside at login':"Girişte Ringside'ı aç",
+  'Ringside opens by itself every time you sign in to this computer, and waits quietly in the background until a coding session starts. Turn it off and you have to open Ringside yourself.':"Ringside bu bilgisayarda her oturum açışınızda kendiliğinden açılır ve bir kodlama oturumu başlayana kadar arka planda sessizce bekler. Kapatırsanız Ringside'ı kendiniz açmanız gerekir.",
+  'Version':'Sürüm',
+  'Data folder':'Veri klasörü',
+  'Open folder':'Klasörü aç',
+  'Everything Ringside remembers lives in one folder: your settings, its log file, and the "glyphs" folder where you can drop your own icons. Opens in File Explorer.':"Ringside'ın sakladığı her şey tek bir klasördedir: ayarlarınız, günlük dosyası ve kendi simgelerinizi koyabileceğiniz \"glyphs\" klasörü. Dosya Gezgini'nde açılır.",
+  'App designed and developed by':'Tasarlayan ve geliştiren',
+  'Saved':'Kaydedildi',
+  'Install the standalone Claude Code CLI to connect an account.':"Hesap bağlamak için bağımsız Claude Code CLI'ı yükleyin.",
+  'Finish signing in through the browser or terminal window.':'Girişi tarayıcıda veya terminal penceresinde tamamlayın.',
+  'Sign-in complete. Waiting for the usage reading…':'Giriş tamamlandı. Kullanım verisi bekleniyor…',
+  'Sign-in cancelled, failed or timed out. Try again.':'Giriş iptal edildi, başarısız oldu veya zaman aşımına uğradı. Yeniden deneyin.',
+  'Monitoring paused':'İzleme duraklatıldı',
+  'Signing in…':'Giriş yapılıyor…',
+  'Usage checks limited · retry in ':'Kullanım sorguları sınırlandı · yeniden deneme: ',
+  'Waiting for the next automatic usage check':'Sıradaki otomatik kullanım sorgusu bekleniyor',
+  'Sign in again':'Yeniden giriş yap',
+  'Could not update usage':'Kullanım güncellenemedi',
+  'Saved reading · waiting for update':'Kayıtlı veri · güncelleme bekleniyor',
+  'Waiting for the first reading':'İlk veri bekleniyor',
+  'No Claude Code sign-in was found.':'Claude Code girişi bulunamadı.',
+  'Claude rejected the credential. Sign in again.':'Claude kimlik bilgisini reddetti. Yeniden giriş yapın.',
+  'Claude Code sign-in expired. Reconnect this account.':'Claude Code girişinin süresi doldu. Bu hesabı yeniden bağlayın.',
+  'Account name':'Hesap adı',
+  'Monitor':'İzle',
+  'Save name':'Adı kaydet',
+  'Connect':'Bağlan',
+  'Finish signing in through the browser.':'Girişi tarayıcıda tamamlayın.',
+  'Available on Windows.':"Windows'ta kullanılabilir.",
+  'Claude accounts':'Claude hesapları',
+  'New account name':'Yeni hesap adı',
+  'Add account':'Hesap ekle',
+  'Example: Work':'Örnek: İş',
+  'Each account uses the official Claude CLI sign-in in a separate folder. Switching monitoring off keeps its login.':'Her hesap, ayrı bir klasörde resmi Claude CLI girişini kullanır. İzlemeyi kapatmak girişini korur.',
+  'Taskbar':'Görev çubuğu',
+  'Display':'Ekran',
+  'Width':'Genişlik',
+  'Original notch':'Asıl çentik',
+  'Left side':'Sol taraf',
+  'Before system tray':'Sistem tepsisinden önce',
+  'The panel uses free space on the primary taskbar. Hover for account limits; click to refresh that account. It hides when space is unavailable, the taskbar is hidden, or an app is full screen. The system tray icon stays available.':'Panel ana görev çubuğundaki boş alanı kullanır. Hesap limitleri için üzerine gelin; o hesabı yenilemek için tıklayın. Yer kalmadığında, görev çubuğu gizliyken veya bir uygulama tam ekranken gizlenir. Sistem tepsisi simgesi kullanılabilir kalır.',
+  'No free space on the taskbar. Try the other side or a smaller width.':'Görev çubuğunda boş yer yok. Diğer tarafı veya daha küçük bir genişliği deneyin.',
+  'Windows did not expose the taskbar buttons. Use the tray to open Settings.':"Windows görev çubuğu düğmelerini bildirmedi. Ayarlar'ı tepsiden açın.",
+  'Waiting for the Windows taskbar':'Windows görev çubuğu bekleniyor',
+  'Waiting for the taskbar child window':'Görev çubuğu penceresi bekleniyor',
+  'Windows taskbar accessibility is unavailable':'Windows görev çubuğu erişilebilirliği kullanılamıyor',
+  'Unable to create the taskbar panel':'Görev çubuğu paneli oluşturulamadı',
+  'Taskbar integration is unavailable because Windows DPI contexts differ. Use the tray to open Settings.':"Windows DPI bağlamları farklı olduğu için görev çubuğu entegrasyonu kullanılamıyor. Ayarlar'ı tepsiden açın.",
+  'Windows did not expose the taskbar child window.':'Windows görev çubuğu penceresini bildirmedi.',
+  'Unable to create the taskbar child window. Use the tray to open Settings.':"Görev çubuğu penceresi oluşturulamadı. Ayarlar'ı tepsiden açın.",
+  'Unable to schedule taskbar child creation.':'Görev çubuğu penceresinin oluşturulması zamanlanamadı.',
+  'Indicators':'Göstergeler',
+  'Size, theme, colours and rings also apply to the taskbar. Floating display, edge and screen belong to the original notch. Size fits the taskbar height and available space.':'Boyut, tema, renkler ve halkalar görev çubuğunda da geçerlidir. Yüzen görünüm, kenar ve ekran asıl çentiğe aittir. Boyut, görev çubuğunun yüksekliğine ve boş alana uyar.',
+  'Sign in':'Giriş yap',
+  'Add…':'Ekle…',
+  'Add a Claude account':'Claude hesabı ekle',
+  'Each account signs in with Claude Code in a folder of its own and gets its own ring. Switching one off stops reading it and keeps its sign-in.':'Her hesap kendi klasöründe Claude Code ile giriş yapar ve kendi halkasını alır. Birini kapatmak okunmasını durdurur, girişini korur.',
+  'Finish signing in in the browser or terminal window.':'Girişi tarayıcıda veya terminal penceresinde tamamlayın.',
+  'Install the standalone Claude Code CLI to add or sign in to an account.':"Hesap eklemek veya giriş yapmak için bağımsız Claude Code CLI'ı yükleyin.",
+  'Sign-in was cancelled, did not finish or timed out. Try again.':'Giriş iptal edildi, tamamlanmadı veya zaman aşımına uğradı. Yeniden deneyin.',
+  'The account was not added: its sign-in did not finish.':'Hesap eklenmedi: girişi tamamlanmadı.',
+  'Reset notifications':'Sıfırlanma bildirimleri',
+  'Show a card when Claude, Codex, Cursor or another active provider renews a window after at least 10% use. The card also appears while the notch is hidden.':'Claude, Codex, Cursor veya etkin başka bir sağlayıcı, en az %10 kullanılmış bir dönemi yenilediğinde kart gösterir. Kart çentik gizliyken de görünür.',
+  'Notification sound':'Bildirim sesi',
+  'Preview the reset card':'Sıfırlanma kartını önizle',
+  'Preview card':'Kartı önizle',
+  'Notifications':'Bildirimler',
+  'Credit display':'Kredi görünümü',
+  'Remaining balance & tokens':'Kalan bakiye ve token',
+  'Spent, remaining & tokens':'Harcanan, kalan ve token',
+  'Compact (USD only)':'Sade (yalnızca USD)',
+  'Borders anti-aliasing':'Kenar AA',
+  'Content anti-aliasing':'İçerik AA',
+  'Subpixel':'Alt piksel',
+  'Vector SVG':'Vektör SVG',
+  'SSAA 4x':'SSAA 4x',
+  'SSAA 8x':'SSAA 8x',
+  'Ultra':'Ultra',
+  'Border thickness':'Kenar kalınlığı',
+  'Border opacity':'Kenar opaklığı',
+  'Border colour':'Kenar rengi',
+  'Controls edge thickness (0px – 3px), opacity and colour. The screen edge where the notch emerges remains unbordered.':'Kenar kalınlığını (0px – 3px), opaklığı ve rengi ayarlar. Çentiğin çıktığı ekran kenarı çizgisiz kalır.',
+  'Standard border rendering without extra contour smoothing.':'Ek yumuşatma olmadan standart kenar çizimi.',
+  'Feathers corner curves at the subpixel level (2x SSAA on taskbar).':'Köşe eğrilerini alt piksel düzeyinde yumuşatır (görev çubuğunda 2x SSAA).',
+  'Replaces CSS radial fillets with a continuous SVG vector contour with no stair-stepping.':'CSS köşe yuvarlamalarını basamaklanmayan, kesintisiz bir SVG vektör hattıyla değiştirir.',
+  'SSAA 4x border smoothing for 1080p screens: SVG vector contour with edge filter + 4x SSAA on taskbar.':'1080p ekranlar için SSAA 4x kenar yumuşatma: kenar filtreli SVG vektör hattı + görev çubuğunda 4x SSAA.',
+  'SSAA 8x aggressive border smoothing with enhanced subpixel feathering + 8x SSAA on taskbar.':'Güçlendirilmiş alt piksel yumuşatmalı yoğun SSAA 8x kenar yumuşatma + görev çubuğunda 8x SSAA.',
+  'Ultra border smoothing with maximum multisample filtering.':'En yüksek çoklu örnekleme filtresiyle Ultra kenar yumuşatma.',
+  'Standard content rendering for rings, icons and text.':'Halkalar, simgeler ve metin için standart çizim.',
+  'Enables subpixel anti-aliasing and geometric precision on rings and icons.':'Halka ve simgelerde alt piksel yumuşatmayı ve geometrik hassasiyeti açar.',
+  'SSAA 4x multisample smoothing filter on rings, symbols and cards for 1080p screens.':'1080p ekranlar için halka, sembol ve kartlarda SSAA 4x çoklu örnekleme filtresi.',
+  'SSAA 8x aggressive smoothing: eliminates stair-steps on 1080p diagonal lines and logos.':"Yoğun SSAA 8x yumuşatma: 1080p'de çapraz çizgi ve logolardaki basamaklanmayı giderir.",
+  'Ultra aggressive 16x smoothing: maximum anti-aliasing and edge contrast preservation.':'Ultra yoğun 16x yumuşatma: en yüksek yumuşatma ve kenar karşıtlığının korunması.',
+  'Show remaining instead of used':'Kullanılan yerine kalanı göster',
+  'The figure under each ring reads what is left — 87% instead of 13% used, the same number the card prints beside it. The rings themselves still fill by what is spent.':'Her halkanın altındaki rakam kalanı gösterir: %13 kullanıldı yerine %87, kartın yanında yazdığı sayıyla aynı. Halkalar yine harcanana göre dolar.',
+  'Show usage pace':'Kullanım hızını göster',
+  'The card adds how far a timed window is ahead of its clock — 12% deficit means 12 points more spent than the time gone would allow.':'Kart, süreli bir dönemin zamanın ne kadar önünde gittiğini ekler: %12 açık, geçen sürenin elvereceğinden 12 puan fazla harcandığı anlamına gelir.',
+  'WorkBuddy has never run on this account':'WorkBuddy bu hesapta hiç çalışmamış',
+  'No API key discovered — set MISTRAL_API_KEY, mistral.json, or ~/.vibe/.env':'API anahtarı bulunamadı; MISTRAL_API_KEY, mistral.json veya ~/.vibe/.env ayarlayın',
+};
+const STATIC_TEXT = { 'pt-BR': PT_BR_STATIC, ru: RU_STATIC, zh: ZH_STATIC, 'zh-Hant': ZH_HANT_STATIC, ja: JA_STATIC, ko: KO_STATIC, uk: UK_STATIC, es: ES_STATIC, tr: TR_STATIC };
 // "Sign in" takes the verb the Mac catalog uses in "Sign in to %@"
 const CLAUDE_ROW_COPY = {
   'pt-BR':['Entrar','Adicionar…','Adicionar uma conta Claude','Cada conta entra pelo Claude Code em uma pasta própria e ganha seu próprio anel. Desligar uma para de lê-la e mantém o login.','Conclua o login no navegador ou na janela do terminal.','Instale o Claude Code CLI para adicionar uma conta ou entrar nela.','O login foi cancelado, não terminou ou expirou. Tente novamente.','A conta não foi adicionada: o login não foi concluído.'],
@@ -1327,9 +1533,12 @@ const STATUS_TEXT = {
   ja:{ ok:'', stale:'最後の読み取りが古いです', needsAuth:'サインインしていません', absent:'インストールされていません', none:'報告するものがありません', error:'到達できません', backoff:'リクエスト制限中、まもなく再試行します' },
   ko:{ ok:'', stale:'마지막 측정값이 오래됐어요', needsAuth:'로그인되지 않음', absent:'설치되지 않음', none:'보고할 내용 없음', error:'연결할 수 없음', backoff:'요청 한도 초과, 곧 다시 시도해요' },
   es:{ ok:'', stale:'última lectura desactualizada', needsAuth:'sin sesión iniciada', absent:'no instalado', none:'nada que mostrar', error:'inaccesible', backoff:'consultas limitadas, se reintentará pronto' },
+  tr:{ ok:'', stale:'son veri eski', needsAuth:'giriş yapılmadı', absent:'yüklü değil', none:'bildirilecek bir şey yok', error:'ulaşılamıyor', backoff:'istek sınırı aşıldı, birazdan yeniden denenecek' },
   uk:{ ok:'', stale:'останній показник застарів', needsAuth:'не виконано вхід', absent:'не встановлено', none:'немає даних', error:'недоступний', backoff:'ліміт запитів, невдовзі спробуємо знову' }
 };
 let uiLang = 'en';
+/* "42%", or "%42" in Turkish, as the Mac's catalog writes it */
+function percentText(n){ return uiLang === 'tr' ? '%' + n : n + '%'; }
 function ui(key, fallback){ const table = STATIC_TEXT[uiLang]; return (table && table[key]) || fallback; }
 /* Text the scripts draw is skipped here: renderers set it through ui() themselves. */
 function applyStaticUi(){
@@ -1536,7 +1745,7 @@ function drawSwitch(el, s){
   el.disabled = s.busy;
 }
 const hooks = remote('get_hooks_installed', 'set_hooks_installed', 'The Claude Code messages', () => renderAccounts());
-const autostart = remote('get_autostart', 'set_autostart', 'Open Codenotch at login', () => drawSwitch(document.getElementById('sw-autostart'), autostart));
+const autostart = remote('get_autostart', 'set_autostart', 'Open Ringside at login', () => drawSwitch(document.getElementById('sw-autostart'), autostart));
 document.getElementById('sw-autostart').addEventListener('click', () => autostart.toggle());
 const foldFullScreen = remote('get_fold_for_full_screen', 'set_fold_for_full_screen', 'Fold for full-screen apps', () => drawSwitch(document.getElementById('sw-fullscreen'), foldFullScreen));
 document.getElementById('sw-fullscreen').addEventListener('click', () => foldFullScreen.toggle());
@@ -1571,7 +1780,7 @@ const AG_MODELS = [['gemini', 'Gemini Models'], ['3p', 'Claude, GPT and Argon mo
 let agPrefs = { limit:'automatic', model:'gemini' };
 const DEEPSEEK_DISPLAYS = [['remaining', 'Remaining balance & tokens'], ['spent', 'Spent, remaining & tokens'], ['compact', 'Compact (USD only)']];
 let deepseekDisplay = 'remaining';
-const HOOKS_WHY = 'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Codenotch a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.';
+const HOOKS_WHY = 'Turning this on adds a few lines to your Claude Code settings file so that Claude Code sends Ringside a short message when a session starts, when it is working, when it is waiting for your answer, and when it finishes. That is what makes the ring spin and the amber ring pulse.';
 const ONE_STAYS = 'One provider always stays ticked, so the pill is never empty.';
 const NO_RING = 'These have no ring to place. Switch one on and it joins the end of the list above.';
 
@@ -1611,9 +1820,9 @@ function accountBlock(p, isOn, locked){
   return h + '</div>';
 }
 function hooksHtml(){
-  return '<div class="acct-sub"><span>' + esc(ui('Let Claude Code notify Codenotch', 'Let Claude Code notify Codenotch')) + '</span>'
+  return '<div class="acct-sub"><span>' + esc(ui('Let Claude Code notify Ringside', 'Let Claude Code notify Ringside')) + '</span>'
     + '<button class="switch' + (hooks.value ? ' on' : '') + '" role="switch" aria-checked="' + hooks.value + '" data-remote="hooks"'
-    + (hooks.busy ? ' disabled' : '') + ' aria-label="' + esc(ui('Let Claude Code notify Codenotch', 'Let Claude Code notify Codenotch')) + '"></button></div>'
+    + (hooks.busy ? ' disabled' : '') + ' aria-label="' + esc(ui('Let Claude Code notify Ringside', 'Let Claude Code notify Ringside')) + '"></button></div>'
     + '<div class="acct-detail">' + esc(ui(HOOKS_WHY, HOOKS_WHY)) + '</div>';
 }
 
@@ -1821,11 +2030,11 @@ function applyTaskbarAppearance(mode){
    whenever the notch is hidden, and its answer says what was actually stored. */
 const SHOW_WHY = 'The notch stays open with every reading visible.';
 const HOVER_WHY = 'A small pill at the screen edge that opens when you reach it.';
-const HIDE_WHY = 'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Codenotch keeps counting your usage either way.';
-const TRAY_WHY = 'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Codenotch.';
-const NO_TRAY_WHY = 'No icon in the system tray. Open Codenotch again from the Start menu to bring these settings back.';
-const HELD_ON = 'Held on: the notch is hidden, so this icon is the only way left to reach Codenotch. Switch the notch back on first if you want to hide it.';
-const KEPT_ON = 'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Codenotch, so Codenotch will not let both of them be switched off at the same time.';
+const HIDE_WHY = 'The black pill against the right-hand edge of the screen, with one ring per tool. Turn it off and the pill disappears; Ringside keeps counting your usage either way.';
+const TRAY_WHY = 'The small icon down by the clock. Right-clicking it opens this window, refreshes the readings, or quits Ringside.';
+const NO_TRAY_WHY = 'No icon in the system tray. Open Ringside again from the Start menu to bring these settings back.';
+const HELD_ON = 'Held on: the notch is hidden, so this icon is the only way left to reach Ringside. Switch the notch back on first if you want to hide it.';
+const KEPT_ON = 'The taskbar icon has been kept on. With the notch hidden it is the only way left to open this window or to quit Ringside, so Ringside will not let both of them be switched off at the same time.';
 let flags = { notch:true, hover:false, tray:true }, flagsBusy = false, flagsCorrected = false;
 
 function readFlags(v){
@@ -2109,8 +2318,8 @@ function renderLimits(){
   const w = document.getElementById('range-watch'), c = document.getElementById('range-critical');
   w.value = pctOf(watchLimit); paintFill(w);
   c.value = pctOf(criticalLimit); paintFill(c);
-  document.getElementById('val-watch').textContent = pctOf(watchLimit) + '%';
-  document.getElementById('val-critical').textContent = pctOf(criticalLimit) + '%';
+  document.getElementById('val-watch').textContent = percentText(pctOf(watchLimit));
+  document.getElementById('val-critical').textContent = percentText(pctOf(criticalLimit));
   const cap = document.getElementById('cap-limits');
   cap.hidden = colorTransition !== 'ramp';
   cap.textContent = ui(LIMITS_RAMP_WHY, LIMITS_RAMP_WHY);
@@ -2126,7 +2335,7 @@ function sendLimit(setCmd, getCmd, pct, apply){
 }
 for(const [id, label] of [['range-watch', 'val-watch'], ['range-critical', 'val-critical']]){
   document.getElementById(id).addEventListener('input', e => {
-    document.getElementById(label).textContent = e.target.value + '%';
+    document.getElementById(label).textContent = percentText(e.target.value);
     paintFill(e.target);
   });
 }
@@ -2224,7 +2433,7 @@ function renderBorderControls(){
   const elOp = document.getElementById('range-border-opacity');
   elOp.value = Math.round(borderOpacity * 100);
   paintFill(elOp);
-  document.getElementById('val-border-opacity').textContent = Math.round(borderOpacity * 100) + '%';
+  document.getElementById('val-border-opacity').textContent = percentText(Math.round(borderOpacity * 100));
 
   const elColor = document.getElementById('picker-border-color');
   elColor.value = borderColor;
@@ -2243,7 +2452,7 @@ document.getElementById('range-border').addEventListener('change', e => {
 });
 document.getElementById('range-border-opacity').addEventListener('input', e => {
   const v = (+e.target.value) / 100;
-  document.getElementById('val-border-opacity').textContent = Math.round(v * 100) + '%';
+  document.getElementById('val-border-opacity').textContent = percentText(Math.round(v * 100));
   paintFill(e.target);
   invoke('set_border_opacity', { opacity: v }).catch(() => {});
 });
@@ -2281,7 +2490,7 @@ document.getElementById('btn-recentre').addEventListener('click', () => {
 /* ---- Appearance: language ------------------------------------------------ */
 // Must list every <option> in the picker above: a value missing here is
 // discarded on save and read back as 'auto', so the language is unreachable.
-const LANGS = ['auto', 'en', 'pt-BR', 'zh', 'zh-Hant', 'ja', 'ko', 'ru', 'uk', 'es'];
+const LANGS = ['auto', 'en', 'pt-BR', 'zh', 'zh-Hant', 'ja', 'ko', 'ru', 'uk', 'es', 'tr'];
 document.getElementById('lang').addEventListener('change', e => {
   const previous = e.target.dataset.previous || 'auto';
   const v = LANGS.indexOf(e.target.value) >= 0 ? e.target.value : 'auto';

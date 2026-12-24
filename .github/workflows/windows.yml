@@ -16,7 +16,7 @@ on:
 
 jobs:
   build:
-    if: github.repository == 'vinzdg/codenotch'
+    if: github.repository == 'ayrzDev/ringside'
     name: Build and test
     runs-on: windows-latest
     defaults:
@@ -53,6 +53,9 @@ jobs:
 
       - name: Test Spanish card localization
         run: node --test scripts/test-es-i18n.cjs
+
+      - name: Test Turkish localization
+        run: node --test scripts/test-tr-i18n.cjs
 
       - name: Test a missing card string falls back to English
         run: node --test scripts/test-ui-fallback.cjs
@@ -107,7 +110,7 @@ jobs:
   # The same crate builds on Linux, where the Win32 paths compile out. Kept to a
   # build and the tests: there is no runner with a desktop to show a notch on.
   linux:
-    if: github.repository == 'vinzdg/codenotch'
+    if: github.repository == 'ayrzDev/ringside'
     name: Build and test (Linux)
     runs-on: ubuntu-latest
     defaults:

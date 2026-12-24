@@ -13,7 +13,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         builder = builder.icon(icon);
     }
     builder
-        .tooltip(concat!("Codenotch v", env!("CARGO_PKG_VERSION")))
+        .tooltip(concat!("Ringside v", env!("CARGO_PKG_VERSION")))
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, ev| handle(app, ev.id().as_ref()))
@@ -110,17 +110,18 @@ pub(crate) fn language(app: &AppHandle) -> String {
 
 /// The hover text: the same figures the menu opens with, for when the menu is not open.
 fn tooltip(app: &AppHandle) -> String {
+    let lang = language(app);
     let mut parts: Vec<String> = Vec::new();
     for id in shown(app) {
         let value = crate::ring_fraction(app, id)
-            .map(|f| format!("{}%", traymenu::pct(f)))
+            .map(|f| traymenu::percent(&traymenu::pct(f), &lang))
             .unwrap_or_else(|| "—".into());
         parts.push(format!("{} {value}", crate::provider_label(id)));
     }
     if parts.is_empty() {
-        concat!("Codenotch v", env!("CARGO_PKG_VERSION")).to_string()
+        concat!("Ringside v", env!("CARGO_PKG_VERSION")).to_string()
     } else {
-        format!("Codenotch — {}", parts.join(" · "))
+        format!("Ringside — {}", parts.join(" · "))
     }
 }
 

@@ -1,10 +1,10 @@
 [package]
 name = "codenotch"
-version = "1.27.0"
+version = "1.30.0"
 edition = "2021"
-description = "Codenotch for Windows — usage notch for Claude, Codex, Cursor and Antigravity"
+description = "Ringside for Windows — usage notch for Claude, Codex, Cursor and Antigravity"
 license = "MIT"
-repository = "https://github.com/Im-Midi/codenotch-windows"
+repository = "https://github.com/ayrzDev/ringside"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

@@ -2293,7 +2293,7 @@ fn main() {
             if args.iter().any(|arg| arg == "--hook-start") {
                 return;
             }
-            // Opening Codenotch again while it runs brings Settings forward, as on the Mac: with the
+            // Opening Ringside again while it runs brings Settings forward, as on the Mac: with the
             // tray icon hidden it is the way back. Logged too, for a rebuild that was not picked up.
             applog(&format!("single instance: another launch was refused; the running instance is build={BUILD} — quit it from the tray first if you just rebuilt"));
             settings_window::open(app);
@@ -2521,7 +2521,7 @@ fn main() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("Codenotch failed to start");
+        .expect("Ringside failed to start");
 }
 
 #[cfg(test)]

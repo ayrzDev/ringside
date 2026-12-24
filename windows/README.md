@@ -1,6 +1,7 @@
-# Codenotch for Windows
+# Ringside for Windows
 
-A Windows port of [Codenotch](https://github.com/vinzdg/codenotch) — the usage notch that
+The Windows side of [Ringside](https://github.com/ayrzDev/ringside), based on
+[Codenotch](https://github.com/vinzdg/codenotch) by Vinz (MIT) — the usage notch that
 sits on the edge of your screen and answers two questions at a glance:
 **how much of my AI allowance is left**, and **is Claude still working**.
 
@@ -26,7 +27,7 @@ separate, including after rate limiting or reconnection.
 
 On Windows 11 with modern default terminal emulators (such as Windows Terminal or OpenConsole), launching console executables (`powershell.exe`, `agy.exe`, `codex.exe`, `node.exe`, `gh.exe`, `claude -p`) from a GUI application without an attached console can cause Windows Terminal to intercept console allocation and flash a terminal window or tab on screen during periodic background polling.
 
-Codenotch establishes a permanent hidden console session at process initialization (`AllocConsole` followed immediately by `ShowWindow(GetConsoleWindow(), SW_HIDE)` and a custom `SetConsoleCtrlHandler` that ignores console events). All background child processes inherit this pre-allocated hidden console session alongside `CREATE_NO_WINDOW`, preventing any terminal window from flashing or popping up on screen.
+Ringside establishes a permanent hidden console session at process initialization (`AllocConsole` followed immediately by `ShowWindow(GetConsoleWindow(), SW_HIDE)` and a custom `SetConsoleCtrlHandler` that ignores console events). All background child processes inherit this pre-allocated hidden console session alongside `CREATE_NO_WINDOW`, preventing any terminal window from flashing or popping up on screen.
 
 ## Anti-aliasing and border controls
 
@@ -73,7 +74,7 @@ custom shells, vertical taskbars and secondary taskbars are not supported.
 | **Codex** | The local Codex sign-in in `~/.codex/auth.json` (read only, never refreshed), falling back to the newest session snapshot | Live primary/secondary windows (5h + weekly on paid plans, a monthly window on free) while Codex is signed in; Spark and Code review appear on the hover card when Codex reports them; otherwise the last snapshot, marked stale by its own timestamp. |
 | **Cursor** | The editor's own session from `state.vscdb` → `cursor.com/api/usage-summary` | Included usage / API usage / on-demand, reset at billing-cycle end. Nothing to sign into: it borrows the editor's session, so there is only ever one account. |
 | **Grok** | The Grok CLI's own session in `~/.grok/auth.json` (read only, never refreshed) → `cli-chat-proxy.grok.com/v1/billing?format=credits`, the endpoint that CLI's own `/usage` asks | The weekly Grok Build allowance, with the account on the hover card. Only a session minted by `auth.x.ai` is used — the file can also hold a customer IdP token meant for that customer's private proxy. A fresh weekly period reads 0 %, not "unmetered". |
-| **GitHub Copilot** | The GitHub CLI's own session, read only: `GH_TOKEN`/`GITHUB_TOKEN` when set, else `oauth_token` in `%APPDATA%\GitHub CLI\hosts.yml`, else `gh auth token` run hidden (the token may live in Credential Manager) → `api.github.com/copilot_internal/user`, the quota endpoint GitHub's own editors ask | Premium requests on the ring, with chat requests and completions on the hover card; all reset on the first of the month. An `unlimited` quota, or one with no entitlement, draws nothing. The account and plan are named on the card. Sign in with `gh auth login`; Codenotch never starts a sign-in itself. |
+| **GitHub Copilot** | The GitHub CLI's own session, read only: `GH_TOKEN`/`GITHUB_TOKEN` when set, else `oauth_token` in `%APPDATA%\GitHub CLI\hosts.yml`, else `gh auth token` run hidden (the token may live in Credential Manager) → `api.github.com/copilot_internal/user`, the quota endpoint GitHub's own editors ask | Premium requests on the ring, with chat requests and completions on the hover card; all reset on the first of the month. An `unlimited` quota, or one with no entitlement, draws nothing. The account and plan are named on the card. Sign in with `gh auth login`; Ringside never starts a sign-in itself. |
 | **OpenCode** | OpenCode's own sign-in, read only. A present `oc_sk_` key under `auth.json` `"opencode"` is what is sent to `opencode.ai/zen/go/v1/usage`, and a leftover `opencode-go` `sk-` key is not used in that case. Otherwise the `opencode-go` key in `~/.local/share/opencode/auth.json` → `opencode.ai/zen/go/v1/usage`, or — since OpenCode 1.18 — the OAuth sign-in in `opencode.db` (`credential` table) → `opencode.ai/inference/go/v1/usage` | The Go plan's 5-hour, weekly and monthly windows. A sign-in without a Go plan shows "No OpenCode Go subscription" instead of a ring; Zen pay-as-you-go credit has no balance or usage API, so it is not shown. Working-state and per-session model/cost come from the local `opencode.db` `session_v2` table (read-only, WAL-aware) — see OpenCode Desktop sessions below. |
 | **Command Code** | The Command Code app's `~/.commandcode/auth.json` key, or `COMMAND_CODE_API_KEY`, read only; its official `/alpha` billing endpoints | GOAT plan monthly spend on the ring, with 5-hour and weekly limits on the hover card. Sign in through the Command Code app. |
 | **Antigravity** | Official `agy` CLI `/usage` print when installed (polled in the background via hidden pipes without console window flashes); otherwise the existing local `language_server` bridge, Google Cloud Code API, or transcript model count | Official quota rows for `Gemini Models` (5h + weekly) and `Claude, GPT and Argon models` (`Modelos Claude, GPT y Argon`, including 5h, weekly, and `Argon`) without running the full IDE. Total usage percentage is calculated proportionally as 25% Argon, 25% Claude and GPT (5h), and 50% Gemini Models (5h). When CLI is absent, falls back to legacy local bridge/API. |
@@ -86,7 +87,7 @@ Providers that are not installed simply do not get a cell.
 
 ### Codex quota recovery
 
-The direct usage endpoint remains the first choice. If it fails, Codenotch can
+The direct usage endpoint remains the first choice. If it fails, Ringside can
 ask an installed **native** `codex.exe` via the documented
 [`account/rateLimits/read`](https://learn.chatgpt.com/docs/app-server#6-rate-limits-chatgpt)
 app-server method before falling back to a rollout snapshot. The desktop's
@@ -109,12 +110,12 @@ utilization, not an exact token count or a model-specific allowance.
 
 Why launch a process at all? A borrowed stored-token HTTP read can fail while
 the installed Codex client can still authenticate. The native client owns its
-managed OAuth lifecycle and can recover live quotas without Codenotch copying
+managed OAuth lifecycle and can recover live quotas without Ringside copying
 its refresh logic. This is not guaranteed for externally managed credentials
 that require a host app: if it cannot read the quota, the usual stale/missing
 rollout status remains. Unlike the old unconditional wrapper-based path, this
 recovery runs only after HTTP failure, directly owns a native executable, and
-does not use `taskkill` or launch a Node/cmd tree. Codenotch sends no login or
+does not use `taskkill` or launch a Node/cmd tree. Ringside sends no login or
 explicit token-refresh request; Codex may perform its own normal managed refresh.
 
 Regression checks: `cargo test --locked` and `node --test test-codex-headline.cjs`
@@ -152,12 +153,12 @@ Claude Code CLI's browser login (`claude auth login --claudeai`). It is offered 
 the default `~/.claude` account only. Settings → Accounts also provides sign-in for
 named profiles, passing each profile's directory to the official CLI.
 Finish in the browser; if it
-displays a code, paste it in the opened terminal, not in Codenotch. The card
+displays a code, paste it in the opened terminal, not in Ringside. The card
 refreshes after the CLI exits without restarting the widget. The native CLI must
 already be installed; missing CLI, cancellation and launch errors are shown.
 
 This explicit action shares a busy guard with automatic token renewal. Only the
-CLI handles OAuth and writes credentials; Codenotch does not receive login codes
+CLI handles OAuth and writes credentials; Ringside does not receive login codes
 or expose tokens through UI IPC. The interactive child has a 15-minute timeout.
 To read Claude again, click its ring or choose **Refresh now** from the notch's
 right-click menu. HTTP 403 is reported as an access/network refusal rather than claiming
@@ -181,15 +182,15 @@ this display rule does not bypass HTTP 403 or change OAuth, polling or backoff.
 
 ### Antigravity
 
-- **Official CLI (Preferred)**: When the official Antigravity CLI (`agy.exe`) is installed (`%LOCALAPPDATA%\agy\bin\agy.exe` or on `PATH`) and signed in, Codenotch reads official quotas directly without keeping the full IDE running.
+- **Official CLI (Preferred)**: When the official Antigravity CLI (`agy.exe`) is installed (`%LOCALAPPDATA%\agy\bin\agy.exe` or on `PATH`) and signed in, Ringside reads official quotas directly without keeping the full IDE running.
 - **Execution**: Runs the official CLI in a hidden child process (`CREATE_NO_WINDOW`, `SW_HIDE`, redirected pipes inside a Windows `JobObject` with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) with a 70-second timeout and cleanup of its process tree. Because `CREATE_NO_WINDOW` creates a hidden console inherited by child processes (including stdio MCP servers), no terminal window ever flashes on screen.
 - **Refresh**: Polls periodically in a background thread every five minutes (`CLI_TTL`) and on explicit refresh requests, so hovering over the widget reads the cached state in memory immediately without spawning a process on hover. It keeps previous readings on failure, without switching to legacy APIs.
-- **Fallback**: When the official CLI is not installed, Codenotch preserves the legacy local bridge (`language_server`), Credential Manager, and transcript model turn counting to maintain compatibility with existing installations.
+- **Fallback**: When the official CLI is not installed, Ringside preserves the legacy local bridge (`language_server`), Credential Manager, and transcript model turn counting to maintain compatibility with existing installations.
 - **Official CLI Reference**: Standalone `/usage` printing is described in the [official Antigravity CLI documentation](https://www.antigravity.google/docs/cli/headless). Note: no categorical Terms of Service guarantee is made.
 
-Restart Codenotch after installing or removing `agy`: the source is selected at startup.
+Restart Ringside after installing or removing `agy`: the source is selected at startup.
 The CLI's text report is parsed defensively; an unsupported format or failed sign-in
-shows an error or the last reading marked stale. Codenotch does not automate sign-in.
+shows an error or the last reading marked stale. Ringside does not automate sign-in.
 
 ### OpenCode Desktop sessions
 
@@ -214,7 +215,7 @@ sessions that are not waiting.
   18 s to initialize on a cold start, which is why the budget is generous.
 - **Sign in**: the sidecar reuses the local signed-in `qodercli` session (`qodercliAuth()`), which
   the daemon borrows read-only — its `auth()` answers `false` when there is no such sign-in, and
-  the cell then says *sign in to qodercli* rather than guessing from an error message. Codenotch
+  the cell then says *sign in to qodercli* rather than guessing from an error message. Ringside
   never reads or decrypts Qoder Desktop's own credential vault (`auth.v1.dat`, DPAPI) — borrowing
   another product's OS-protected vault is neither safe nor supported.
 - **Setup** (one-time, per machine): Node.js on `PATH` (or `CODENOTCH_QODER_NODE` pointing at it),
@@ -266,7 +267,7 @@ sessions that are not waiting.
 
 ## Install / build
 
-Download [`Codenotch-Setup.exe`](https://github.com/vinzdg/codenotch/releases/latest/download/Codenotch-Setup.exe)
+Download [`Ringside-Setup.exe`](https://github.com/ayrzDev/ringside/releases/latest/download/Ringside-Setup.exe)
 from the latest release. It installs for the current user without administrator rights, puts
 `codenotch-hook.exe` beside the app where **Install hooks** looks for it, and fetches WebView2 if
 Windows does not already have it. The installer is not code-signed, so SmartScreen stops it the
@@ -274,13 +275,14 @@ first time with *Windows protected your PC*: choose **More info**, then **Run an
 
 ### Updates
 
-Codenotch looks for a newer release about twenty seconds after it starts, and again whenever
+Ringside looks for a newer release about twenty seconds after it starts, and again whenever
 **Check for updates** is pressed in Settings → General. It compares the installed version with
 GitHub's latest release and confirms that release carries a Windows installer. When the maintainer
 has published a signed `latest.json` feed for that same version, **Update** downloads and installs
 it through Tauri. Otherwise **Download installer** opens the official GitHub asset for you to run.
 
-Nothing about this nags. A check that fails — no network or no Windows installer yet — leaves the
+Nothing about this nags. A repository with no release yet counts as nothing newer. A check that fails — no
+network, or a release with no Windows installer — leaves the
 app as it was and says so next to the version. Before the first completed check, the page makes
 no "Up to date" claim. There is no dialogue and no badge.
 
@@ -291,15 +293,15 @@ SmartScreen may warn, as it does for a first installation.
 Before the first signed release, the key has to exist:
 
 ```powershell
-npx --yes @tauri-apps/cli@2.11.4 signer generate -w $env:USERPROFILE\.tauri\codenotch.key
+npx --yes @tauri-apps/cli@2.11.4 signer generate -w $env:USERPROFILE\.tauri\ringside.key
 ```
 
 Put the **private** key in the repository secret `TAURI_SIGNING_PRIVATE_KEY` and its password in
 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, and paste the **public** key into `plugins.updater.pubkey`
 in `codenotch/tauri.conf.json`, replacing `REPLACE_WITH_TAURI_PUBLIC_KEY`. Until that is done the
 app still checks GitHub releases and offers the manual installer. The packaging job builds an
-ordinary installer without a signed feed, and a `v*` release job fails to flag the missing signing
-configuration to the maintainer.
+ordinary installer without a signed feed, and a `v*` release job attaches that installer and
+says in a notice that it published no feed.
 
 Keep the private key. Losing it means no installed copy can be updated again, because every one of
 them checks against the public key it shipped with — they would all have to reinstall by hand.
@@ -321,7 +323,7 @@ To build the installer the way the Windows Package workflow does:
 cargo build --release --locked -p codenotch-hook --target-dir target/hook
 cd codenotch
 npx @tauri-apps/cli@2 build --config tauri.bundle.conf.json
-# → ..\target\release\bundle\nsis\Codenotch_<version>_x64-setup.exe
+# → ..\target\release\bundle\nsis\Ringside_<version>_x64-setup.exe
 ```
 
 ### Local event server and Settings
@@ -388,7 +390,7 @@ start at sign-in (an XDG autostart entry rather than a registry value) — behav
 on Windows.
 
 Tray menu: the readings themselves — a line per provider with its headline figure, and under it
-one line per limit window — then **Refresh all**, **Settings…** and **Quit Codenotch**. Clicking a
+one line per limit window — then **Refresh all**, **Settings…** and **Quit Ringside**. Clicking a
 provider's line re-reads that provider. Everything else is in the settings window: which rings the
 notch shows, its size, the weekly ring, which screen edge it sits on and which screen,
 start with Windows, the language, Claude Code hooks, reset
@@ -396,7 +398,7 @@ position, and the data folder (`%APPDATA%\codenotch` — logs, persisted reading
 
 Notch: clicking a ring re-reads that provider, as on the Mac. Right-clicking the notch or its card
 offers **Refresh now**, the provider's usage page (**Open claude.ai**, **Open chatgpt.com**, …) and
-**Quit Codenotch**. Neither click nor the tray bypasses Claude's five-minute
+**Quit Ringside**. Neither click nor the tray bypasses Claude's five-minute
 per-account attempt floor or its rate-limit wait.
 
 ### Where the notch sits
@@ -419,7 +421,7 @@ Folded (**Appearance → Show → Show on hover**), the notch rests as a small p
 **Theme**'s colour, with an edge that shows even against a backdrop of that colour.
 **Appearance → Adaptive pill**, off unless switched on, makes it follow what is behind it instead:
 light over a dark backdrop, black over a light one, the way the iPhone's home indicator does. To tell
-which, Codenotch reads a thin strip of the screen beside the pill twice a second while it is folded,
+which, Ringside reads a thin strip of the screen beside the pill twice a second while it is folded,
 and keeps only its average brightness, which is never stored or sent. With the switch off, the notch
 open, or Show set to Always show, nothing is read.
 
@@ -442,9 +444,9 @@ Three surfaces draw their own text, so each keeps its own table:
 
 | Surface | Table | Languages today |
 |---|---|---|
-| Tray menu | `codenotch/src/i18n.rs` (`tr`), `codenotch/src/traymenu.rs` (`label`) | en · ru · zh · ja · ko · uk · es |
-| Hover card | `codenotch/ui/notch.html` (`TEXT`, `PATTERNS`, `UI`) | en · ru · zh · es |
-| Settings window | `codenotch/ui/settings.html` (`STATIC_TEXT`, `STATUS_TEXT`) | en · ru · zh · ja · ko · es |
+| Tray menu | `codenotch/src/i18n.rs` (`tr`), `codenotch/src/traymenu.rs` (`label`) | en · ru · zh · ja · ko · uk · es · tr |
+| Hover card | `codenotch/ui/notch.html` (`TEXT`, `PATTERNS`, `UI`) | en · ru · zh · es · tr |
+| Settings window | `codenotch/ui/settings.html` (`STATIC_TEXT`, `STATUS_TEXT`) | en · ru · zh · ja · ko · es · tr |
 
 Help is welcome on the gaps, which fall back to English rather than breaking anything:
 
@@ -473,10 +475,12 @@ inside forks until the pull request is opened here.
 
 ## Relationship to upstream
 
-This port follows the upstream design and provider semantics. It is developed at
-[Im-Midi/codenotch-windows](https://github.com/Im-Midi/codenotch-windows) and offered to the
-upstream project as its `windows/` tree; the two are kept in sync. Session detection
+This tree started as the `windows/` port in Codenotch, developed at
+[Im-Midi/codenotch-windows](https://github.com/Im-Midi/codenotch-windows). Session detection
 originated in [Im-Midi/Pac-Man](https://github.com/Im-Midi/Pac-Man) (MIT).
+
+Internal names are still `codenotch` — the executables, `%APPDATA%\codenotch`, the
+`CODENOTCH_*` variables and the hook markers — so that settings and installed hooks keep working.
 
 ## License
 

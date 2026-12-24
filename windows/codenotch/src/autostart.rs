@@ -8,7 +8,7 @@ use std::process::Command;
 #[cfg(windows)]
 const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 #[cfg(windows)]
-const NAME: &str = "Codenotch";
+const NAME: &str = "Ringside";
 
 #[cfg(windows)]
 fn reg(args: &[&str]) -> Option<(bool, String)> {
@@ -90,7 +90,7 @@ pub fn enable() -> Result<String, String> {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let entry = format!(
-        "[Desktop Entry]\nType=Application\nName=Codenotch\nExec=\"{}\" --silent\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
+        "[Desktop Entry]\nType=Application\nName=Ringside\nExec=\"{}\" --silent\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
         exe.display()
     );
     std::fs::write(&path, entry).map_err(|e| e.to_string())?;

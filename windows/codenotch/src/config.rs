@@ -56,7 +56,7 @@ pub struct Config {
     pub taskbar_mode: String,
     #[serde(default = "default_port")]
     pub port: u16,
-    /// "auto" | "zh" | "zh-Hant" | "en" | "ja" | "ko" | "pt-BR" | "ru" | "uk" | "es"
+    /// "auto" | "zh" | "zh-Hant" | "en" | "ja" | "ko" | "pt-BR" | "ru" | "uk" | "es" | "tr"
     #[serde(default = "default_lang")]
     pub lang: String,
     #[serde(default)]

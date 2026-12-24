@@ -33,7 +33,7 @@ fn age_secs(t: SystemTime) -> u64 {
 
 pub fn run() -> String {
     let mut o = String::new();
-    o += &format!("== Codenotch doctor v{} ==\n", env!("CARGO_PKG_VERSION"));
+    o += &format!("== Ringside doctor v{} ==\n", env!("CARGO_PKG_VERSION"));
 
     let cfg = crate::config::load();
     o += &format!(
@@ -44,7 +44,7 @@ pub fn run() -> String {
     );
 
     match std::net::TcpListener::bind(("127.0.0.1", cfg.port)) {
-        Ok(_) => o += "port: free — no Codenotch instance is running\n",
+        Ok(_) => o += "port: free — no Ringside instance is running\n",
         Err(e) => o += &format!("port: unavailable ({e}) — another listener or an OS reservation may own it; startup will select a free loopback port\n"),
     }
 

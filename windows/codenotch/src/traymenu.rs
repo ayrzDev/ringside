@@ -33,6 +33,17 @@ pub fn pct(fraction: f64) -> String {
     }
 }
 
+/// A figure with its percent sign where the language writes it: Turkish puts it first ("%42"), as the
+/// Mac's catalog does, and after any `~`, `<` or `>` qualifying the figure.
+pub fn percent(figure: &str, lang: &str) -> String {
+    if lang != "tr" {
+        return format!("{figure}%");
+    }
+    let number = figure.find(|c: char| c.is_ascii_digit()).unwrap_or(0);
+    let (qualifier, number) = figure.split_at(number);
+    format!("{qualifier}%{number}")
+}
+
 /// "61% Used · 39% left". Both ends, because vendors disagree about which one they publish, and the
 /// left half is taken from the rounded used half so the two always add up on screen.
 pub fn used_left(w: &LimitWindow, lang: &str) -> String {
@@ -53,6 +64,7 @@ pub fn used_left(w: &LimitWindow, lang: &str) -> String {
         "ja" => format!("{used}% 使用 · 残り {left}%"),
         "uk" => format!("Використано {used}% · Лишилось {left}%"),
         "ko" => format!("{used}% 사용 · {left}% 남음"),
+        "tr" => format!("{} kullanıldı · {} kaldı", percent(&used, lang), percent(&left, lang)),
         _ => format!("{used}% Used · {left}% left"),
     }
 }
@@ -78,6 +90,7 @@ pub fn deficit_text(w: &LimitWindow, now: u64, lang: &str) -> Option<String> {
         "ja" => format!("{value}% 超過"),
         "uk" => format!("{value}% дефіциту"),
         "ko" => format!("{value}% 초과"),
+        "tr" => format!("%{value} açık"),
         _ => format!("{value}% deficit"),
     })
 }
@@ -95,6 +108,7 @@ pub fn reset_text(resets_at: u64, now: u64, lang: &str) -> String {
             "ja" => "リセット中…",
             "uk" => "Скидання…",
             "ko" => "재설정 중…",
+            "tr" => "Sıfırlanıyor…",
             _ => "Resetting…",
         }
         .into();
@@ -112,6 +126,7 @@ pub fn reset_text(resets_at: u64, now: u64, lang: &str) -> String {
             "ja" => format!("{m} 分後にリセット"),
             "uk" => format!("Скидання через {m} хв"),
             "ko" => format!("{m}분 후 재설정"),
+            "tr" => format!("{m} dk içinde sıfırlanır"),
             _ => format!("Resets in {m} min"),
         };
     }
@@ -126,6 +141,7 @@ pub fn reset_text(resets_at: u64, now: u64, lang: &str) -> String {
             "ja" => format!("{h} 時間 {m} 分後にリセット"),
             "uk" => format!("Скидання через {h} год {m} хв"),
             "ko" => format!("{h}시간 {m}분 후 재설정"),
+            "tr" => format!("{h} sa {m} dk içinde sıfırlanır"),
             _ => format!("Resets in {h}h {m}m"),
         };
     }
@@ -140,6 +156,7 @@ pub fn reset_text(resets_at: u64, now: u64, lang: &str) -> String {
             "ja" => format!("{d} 日 {h} 時間後にリセット"),
             "uk" => format!("Скидання через {d} дн {h} год"),
             "ko" => format!("{d}일 {h}시간 후 재설정"),
+            "tr" => format!("{d} Gün {h} sa içinde sıfırlanır"),
             _ if d == 1 => format!("Resets in {d} Day {h}h"),
             _ => format!("Resets in {d} Days {h}h"),
         };
@@ -154,6 +171,7 @@ pub fn reset_text(resets_at: u64, now: u64, lang: &str) -> String {
         "ja" => format!("{when} にリセット"),
         "uk" => format!("Скидання {when}"),
         "ko" => format!("{when}에 재설정"),
+        "tr" => format!("Sıfırlanma: {when}"),
         _ => format!("Resets {when}"),
     }
 }
@@ -171,6 +189,7 @@ pub fn ago(since: u64, now: u64, lang: &str) -> String {
             "ja" => format!("{minutes} 分"),
             "uk" => format!("{minutes} хв"),
             "ko" => format!("{minutes}분"),
+            "tr" => format!("{minutes} dk"),
             _ => format!("{minutes}m"),
         }
     } else {
@@ -184,6 +203,7 @@ pub fn ago(since: u64, now: u64, lang: &str) -> String {
             "ja" => format!("{h} 時間"),
             "uk" => format!("{h} год"),
             "ko" => format!("{h}시간"),
+            "tr" => format!("{h} sa"),
             _ => format!("{h}h"),
         }
     };
@@ -196,6 +216,7 @@ pub fn ago(since: u64, now: u64, lang: &str) -> String {
         "ja" => format!("{span}前"),
         "uk" => format!("{span} тому"),
         "ko" => format!("{span} 전"),
+        "tr" => format!("{span} önce"),
         _ => format!("{span} ago"),
     }
 }
@@ -294,6 +315,24 @@ pub fn label(name: &str, lang: &str) -> String {
         ("uk", "Premium requests") => "Преміум-запити",
         ("uk", "Chat requests") => "Запити чату",
         ("uk", "Completions") => "Автодоповнення",
+        ("tr", "Current session") => "Geçerli oturum",
+        ("tr", "Weekly (all models)") => "Haftalık (tüm modeller)",
+        ("tr", "Weekly (Opus)") => "Haftalık (Opus)",
+        ("tr", "Weekly (model-scoped)") => "Haftalık (modele özel)",
+        ("tr", "Weekly limit" | "Weekly Limit") => "Haftalık limit",
+        ("tr", "Monthly limit" | "Monthly Limit") => "Aylık limit",
+        ("tr", "5-hour Limit" | "5-Hour Limit") => "5 saatlik limit",
+        ("tr", "Included usage") => "Dahil kullanım",
+        ("tr", "API usage") => "API kullanımı",
+        ("tr", "Plan usage") => "Plan kullanımı",
+        ("tr", "Total usage") => "Toplam kullanım",
+        ("tr", "Add-on credits") => "Ek krediler",
+        ("tr", "Organization package") => "Kuruluş paketi",
+        ("tr", "Premium requests") => "Premium istekler",
+        ("tr", "Chat requests") => "Sohbet istekleri",
+        ("tr", "Completions") => "Kod tamamlamaları",
+        ("tr", "Gemini Models") => "Gemini Modelleri",
+        ("tr", "Claude and GPT models") => "Claude ve GPT modelleri",
         ("ko", "Current session") => "현재 세션",
         ("ko", "Included usage") => "포함 사용량",
         ("ko", "API usage") => "API 사용량",
@@ -320,7 +359,7 @@ pub fn label(name: &str, lang: &str) -> String {
 /// The fraction rather than a rounded percentage: Antigravity publishes lanes like 0.5 %, and a
 /// header reading 1 % above a line reading 0.5 % is the app contradicting itself.
 pub fn header(provider: &str, reading: Option<f64>, stale_since: Option<u64>, now: u64, lang: &str) -> String {
-    let value = reading.map(|f| format!("{}%", pct(f))).unwrap_or_else(|| "—".into());
+    let value = reading.map(|f| percent(&pct(f), lang)).unwrap_or_else(|| "—".into());
     // Under a minute is not worth saying. A provider that re-reads while still flagged stale would
     // otherwise head every line with "0m ago", which reads as a fault rather than as an age.
     match stale_since.filter(|since| now.saturating_sub(*since) >= 60_000) {
@@ -529,7 +568,7 @@ mod tests {
         let page = include_str!("../ui/notch.html");
         let dictionary = page.split("const UI={").nth(1).unwrap().split("function ui()").next().unwrap();
         let w = paced(0.6, 150 * MIN, crate::usage::FIVE_HOURS_MS);
-        for lang in ["en", "pt-BR", "ru", "zh", "zh-Hant", "ja", "uk", "ko"] {
+        for lang in ["en", "pt-BR", "ru", "zh", "zh-Hant", "ja", "uk", "ko", "tr"] {
             let key = if lang == "ja" { "UI.ja={".to_string() } else if lang.contains('-') { format!("'{lang}':{{") } else { format!("{lang}:{{") };
             let block = dictionary.split(&key).nth(1).unwrap_or_else(|| panic!("missing {lang} UI")).split("},").next().unwrap();
             let wording = deficit_text(&w, MIN, lang).unwrap().replace("10", "${v}");
@@ -538,6 +577,17 @@ mod tests {
         assert_eq!(deficit_text(&w, MIN, "unknown"), deficit_text(&w, MIN, "en"));
     }
 
+
+    #[test]
+    fn turkish_writes_the_percent_sign_first() {
+        assert_eq!(percent("42", "tr"), "%42");
+        assert_eq!(percent("~61", "tr"), "~%61");
+        assert_eq!(percent("<0.1", "tr"), "<%0.1");
+        assert_eq!(percent("42", "en"), "42%");
+        let w = window("Current session", 0.61, Some(60 * MIN));
+        assert_eq!(window_line(&w, MIN, "tr"), "Geçerli oturum: %61 kullanıldı · %39 kaldı · 59 dk içinde sıfırlanır");
+        assert_eq!(header("Claude", Some(0.42), None, MIN, "tr"), "Claude — %42");
+    }
 
     #[test]
     fn a_reading_reads_as_the_card_prints_it() {

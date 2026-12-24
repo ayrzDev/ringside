@@ -159,13 +159,13 @@ fn left_pct_text(used: f64) -> String {
 }
 
 /// The figure under a notch ring.
-fn figure(snap: &UsageSnapshot, head: Option<&LimitWindow>, remaining: bool) -> String {
+fn figure(snap: &UsageSnapshot, head: Option<&LimitWindow>, remaining: bool, lang: &str) -> String {
     if snap.status == "needsAuth" || snap.status == "none" { return "—".into(); }
     match head {
         Some(LimitWindow { count: Some(count), .. }) => format!("~{count}"),
         Some(LimitWindow { amount: Some(amount), .. }) => amount.clone(),
-        Some(window) if window.used.is_finite() => format!("{}{}%", if window.derived { "~" } else { "" },
-            if remaining { left_pct_text(window.used) } else { pct_text(window.used) }),
+        Some(window) if window.used.is_finite() => crate::traymenu::percent(&format!("{}{}", if window.derived { "~" } else { "" },
+            if remaining { left_pct_text(window.used) } else { pct_text(window.used) }), lang),
         // The declared window is missing from a reply: a dash, not a wait.
         _ if snap.windows.is_empty() => "…".into(),
         _ => "—".into(),
@@ -207,7 +207,7 @@ fn indicator(item: &Item, cfg: &Config, appearance: &Appearance, now: u64) -> In
         id: item.id.clone(), provider: item.provider.clone(),
         headline: effective_head.and_then(used),
         weekly,
-        text: figure(snap, shown, appearance.shows_remaining),
+        text: figure(snap, shown, appearance.shows_remaining, &crate::resolved_lang(&cfg.lang)),
         work_state: work_state.into(),
         stale: stale(snap, now),
         spent: effective_head.is_some_and(|window| window.used >= 1.0),
@@ -333,7 +333,7 @@ mod tests {
             headline_id: headline.map(Into::into), work_state: "idle".into(),
             snapshot: UsageSnapshot { status: "ok".into(), fetched_at: now_ms(), windows, ..Default::default() } }
     }
-    fn config() -> Config { Config { weekly_ring:"outside".into(), ..Default::default() } }
+    fn config() -> Config { Config { weekly_ring:"outside".into(), lang:"en".into(), ..Default::default() } }
     fn indicator(item: Item) -> Indicator { from_items(&[item], true, &config()).items.remove(0) }
     fn claude() -> Item { item("claude", Some("session"), vec![window("session", 0.71), window("seven_day", 0.23)]) }
 

@@ -37,7 +37,7 @@ fn open_now(app: &AppHandle) {
     }).unwrap_or((800.0, 600.0));
     // Use logical pixels and the work area, leaving the taskbar and high-DPI displays usable.
     let mut builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("settings.html".into()))
-        .title("Codenotch Settings")
+        .title("Ringside Settings")
         .inner_size(width, height)
         .min_inner_size(width.min(560.0), height.min(400.0))
         .resizable(true)

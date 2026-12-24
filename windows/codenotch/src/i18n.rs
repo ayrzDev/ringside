@@ -66,6 +66,9 @@ fn language_from_windows_locale(name: &str) -> Option<&'static str> {
     if name.starts_with("uk") {
         return Some("uk");
     }
+    if name.starts_with("tr") {
+        return Some("tr");
+    }
     // Every region shares the one table: es-ES, es-MX, es-419, and es_AR.UTF-8 off Windows.
     if name.starts_with("es") {
         return Some("es");
@@ -155,7 +158,7 @@ pub fn tr(lang: &str, key: &str) -> &'static str {
         ("pt-BR", "autostart") => "Iniciar com o Windows",
         ("pt-BR", "refresh_all") => "Atualizar tudo",
         ("pt-BR", "waiting") => "Aguardando a primeira leitura…",
-        ("pt-BR", "quit_app") => "Encerrar o Codenotch",
+        ("pt-BR", "quit_app") => "Encerrar o Ringside",
         ("pt-BR", "settings") => "Ajustes…",
         ("pt-BR", "refresh_now") => "Atualizar agora",
         ("pt-BR", "open_host") => "Abrir o %@",
@@ -171,11 +174,27 @@ pub fn tr(lang: &str, key: &str) -> &'static str {
         ("es", "autostart") => "Iniciar con Windows",
         ("es", "refresh_all") => "Actualizar todo",
         ("es", "waiting") => "Esperando la primera lectura…",
-        ("es", "quit_app") => "Salir de Codenotch",
+        ("es", "quit_app") => "Salir de Ringside",
         ("es", "settings") => "Ajustes…",
         ("es", "refresh_now") => "Actualizar ahora",
         ("es", "open_host") => "Abrir %@",
         ("es", "keep_open") => "Mantener abierto",
+        ("tr", "open_data") => "Veri klasörünü aç (günlükler / simgeler)",
+        ("tr", "install") => "Claude Code hook'larını yükle",
+        ("tr", "uninstall") => "Hook'ları kaldır",
+        ("tr", "language") => "Dil",
+        ("tr", "lang_auto") => "Sistemi izle",
+        ("tr", "reset_pos") => "Çubuk konumunu sıfırla",
+        ("tr", "quit") => "Çık",
+        ("tr", "hooks_missing") => "Hook'lar yüklü değil: tepsi simgesine sağ tıklayın → Claude Code hook'larını yükle (masaüstü uygulaması otomatik yedek yöntemi kullanıyor)",
+        ("tr", "autostart") => "Windows ile başlat",
+        ("tr", "refresh_all") => "Tümünü yenile",
+        ("tr", "waiting") => "İlk veri bekleniyor…",
+        ("tr", "quit_app") => "Ringside'dan Çık",
+        ("tr", "settings") => "Ayarlar…",
+        ("tr", "refresh_now") => "Şimdi yenile",
+        ("tr", "open_host") => "Aç: %@",
+        ("tr", "keep_open") => "Açık tut",
         ("zh", "install") => "安装 Claude Code 钩子",
         ("zh-Hant", "install") => "安裝 Claude Code 鉤子",
         ("zh", "uninstall") => "卸载钩子",
@@ -255,13 +274,13 @@ pub fn tr(lang: &str, key: &str) -> &'static str {
         ("uk", "waiting") => "Очікування першого показника…",
         (_, "waiting") => "Waiting for the first reading…",
 
-        ("zh", "quit_app") => "退出 Codenotch",
-        ("zh-Hant", "quit_app") => "結束 Codenotch",
-        ("ja", "quit_app") => "Codenotch を終了",
-        ("ko", "quit_app") => "Codenotch 종료",
-        ("ru", "quit_app") => "Выйти из Codenotch",
-        ("uk", "quit_app") => "Вийти з Codenotch",
-        (_, "quit_app") => "Quit Codenotch",
+        ("zh", "quit_app") => "退出 Ringside",
+        ("zh-Hant", "quit_app") => "結束 Ringside",
+        ("ja", "quit_app") => "Ringside を終了",
+        ("ko", "quit_app") => "Ringside 종료",
+        ("ru", "quit_app") => "Выйти из Ringside",
+        ("uk", "quit_app") => "Вийти з Ringside",
+        (_, "quit_app") => "Quit Ringside",
         ("zh", "settings") => "设置…",
         ("zh-Hant", "settings") => "設定…",
         ("ja", "settings") => "設定…",
@@ -302,7 +321,7 @@ mod tests {
         ("settings", "Настройки…"),
         ("refresh_all", "Обновить всё"),
         ("waiting", "Ожидание первых данных…"),
-        ("quit_app", "Выйти из Codenotch"),
+        ("quit_app", "Выйти из Ringside"),
         ("refresh_now", "Обновить сейчас"),
         ("open_host", "Открыть %@"),
         ("keep_open", "Оставить открытым"),
@@ -342,7 +361,7 @@ mod tests {
         ("autostart", "Запускати разом із Windows (у фоні)"),
         ("refresh_all", "Оновити все"),
         ("waiting", "Очікування першого показника…"),
-        ("quit_app", "Вийти з Codenotch"),
+        ("quit_app", "Вийти з Ringside"),
         ("settings", "Налаштування…"),
         ("refresh_now", "Оновити зараз"),
         ("open_host", "Відкрити %@"),
@@ -364,7 +383,7 @@ mod tests {
         ("settings", "設定…"),
         ("refresh_all", "全部重新整理"),
         ("waiting", "正在等待首次讀數…"),
-        ("quit_app", "結束 Codenotch"),
+        ("quit_app", "結束 Ringside"),
         ("refresh_now", "立即重新整理"),
         ("open_host", "開啟 %@"),
         ("quit", "結束"),
@@ -409,7 +428,7 @@ mod tests {
         ("settings", "Ajustes…"),
         ("refresh_all", "Atualizar tudo"),
         ("waiting", "Aguardando a primeira leitura…"),
-        ("quit_app", "Encerrar o Codenotch"),
+        ("quit_app", "Encerrar o Ringside"),
         ("refresh_now", "Atualizar agora"),
         ("open_host", "Abrir o %@"),
         ("keep_open", "Manter aberto"),
@@ -468,7 +487,7 @@ mod tests {
         ("autostart", "Iniciar con Windows"),
         ("refresh_all", "Actualizar todo"),
         ("waiting", "Esperando la primera lectura…"),
-        ("quit_app", "Salir de Codenotch"),
+        ("quit_app", "Salir de Ringside"),
         ("settings", "Ajustes…"),
         ("refresh_now", "Actualizar ahora"),
         ("open_host", "Abrir %@"),
@@ -490,6 +509,40 @@ mod tests {
         assert_eq!(language_from_windows_locale("es-ES"), Some("es"));
         assert_eq!(language_from_windows_locale("es-419"), Some("es"));
         assert_eq!(language_from_windows_locale("es"), Some("es"));
+    }
+
+    const TURKISH_KEYS: &[(&str, &str)] = &[
+        ("open_data", "Veri klasörünü aç (günlükler / simgeler)"),
+        ("install", "Claude Code hook'larını yükle"),
+        ("uninstall", "Hook'ları kaldır"),
+        ("language", "Dil"),
+        ("lang_auto", "Sistemi izle"),
+        ("reset_pos", "Çubuk konumunu sıfırla"),
+        ("quit", "Çık"),
+        ("hooks_missing", "Hook'lar yüklü değil: tepsi simgesine sağ tıklayın → Claude Code hook'larını yükle (masaüstü uygulaması otomatik yedek yöntemi kullanıyor)"),
+        ("autostart", "Windows ile başlat"),
+        ("refresh_all", "Tümünü yenile"),
+        ("waiting", "İlk veri bekleniyor…"),
+        ("quit_app", "Ringside'dan Çık"),
+        ("settings", "Ayarlar…"),
+        ("refresh_now", "Şimdi yenile"),
+        ("open_host", "Aç: %@"),
+        ("keep_open", "Açık tut"),
+    ];
+
+    #[test]
+    fn turkish_translates_every_known_key() {
+        for (key, value) in TURKISH_KEYS {
+            assert_eq!(tr("tr", key), *value, "missing Turkish translation for {key}");
+        }
+    }
+
+    #[test]
+    fn turkish_locales_resolve() {
+        use super::language_from_windows_locale;
+        assert_eq!(language_from_windows_locale("tr-TR"), Some("tr"));
+        assert_eq!(language_from_windows_locale("TR-TR"), Some("tr"));
+        assert_eq!(language_from_windows_locale("tr"), Some("tr"));
     }
 
     #[test]

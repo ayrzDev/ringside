@@ -8,8 +8,9 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_updater::UpdaterExt;
 
-const RELEASE_API: &str = "https://api.github.com/repos/vinzdg/codenotch/releases/latest";
-const INSTALLER_NAME: &str = "Codenotch-Setup.exe";
+const RELEASE_API: &str = "https://api.github.com/repos/ayrzDev/ringside/releases/latest";
+const DOWNLOAD_BASE: &str = "https://github.com/ayrzDev/ringside/releases/download";
+const INSTALLER_NAME: &str = "Ringside-Setup.exe";
 const UNSET_PUBKEY: &str = "REPLACE_WITH_TAURI_PUBLIC_KEY";
 const CHECK_ERROR: &str = "Could not check for updates";
 const INSTALL_ERROR: &str = "Could not install the update";
@@ -88,15 +89,31 @@ fn latest_windows_release(current: &Version) -> Result<Option<Version>, String> 
     let agent = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(12))
         .build();
-    let body = agent
+    let response = agent
         .get(RELEASE_API)
         .set("Accept", "application/vnd.github+json")
-        .set("User-Agent", "Codenotch-Windows")
-        .call()
-        .map_err(|e| e.to_string())?
-        .into_string()
-        .map_err(|e| e.to_string())?;
-    newer_windows_release(&body, current)
+        .set("User-Agent", "Ringside-Windows")
+        .call();
+    release_answer(response, current)
+}
+
+/// GitHub answers 404 until the repository has its first release: nothing newer, not a failure.
+fn release_answer(
+    response: Result<ureq::Response, ureq::Error>,
+    current: &Version,
+) -> Result<Option<Version>, String> {
+    match response {
+        Ok(response) => {
+            let body = response.into_string().map_err(|e| e.to_string())?;
+            newer_windows_release(&body, current)
+        }
+        Err(ureq::Error::Status(404, _)) => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+fn installer_url(version: &Version) -> String {
+    format!("{DOWNLOAD_BASE}/v{version}/{INSTALLER_NAME}")
 }
 
 fn signed_offer_matches(release: &Version, signed: &str) -> bool {
@@ -224,9 +241,7 @@ pub fn open_update_installer() -> Result<(), String> {
             .ok_or("No Windows update is available")?
     };
     let version = Version::parse(&version).map_err(|e| e.to_string())?;
-    let url = format!(
-        "https://github.com/vinzdg/codenotch/releases/download/v{version}/{INSTALLER_NAME}"
-    );
+    let url = installer_url(&version);
     let mut command = std::process::Command::new("cmd");
     command.args(["/C", "start", "", &url]);
     #[cfg(windows)]
@@ -319,12 +334,15 @@ pub fn check_on_launch(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::{newer_signed_release, newer_windows_release, signed_offer_matches};
+    use super::{
+        installer_url, newer_signed_release, newer_windows_release, release_answer,
+        signed_offer_matches, RELEASE_API,
+    };
     use semver::Version;
 
     fn release(tag: &str, windows: bool) -> String {
         let asset = if windows {
-            r#"[{"name":"Codenotch-Setup.exe"}]"#
+            r#"[{"name":"Ringside-Setup.exe"}]"#
         } else {
             "[]"
         };
@@ -349,6 +367,33 @@ mod tests {
         assert!(newer_windows_release(&release("v1.19.0", false), &current).is_err());
         assert!(newer_windows_release("not json", &current).is_err());
         assert!(newer_windows_release(&release("latest", true), &current).is_err());
+    }
+
+    #[test]
+    fn only_our_own_releases_are_offered() {
+        assert_eq!(
+            RELEASE_API,
+            "https://api.github.com/repos/ayrzDev/ringside/releases/latest"
+        );
+        assert_eq!(
+            installer_url(&Version::parse("1.30.0").unwrap()),
+            "https://github.com/ayrzDev/ringside/releases/download/v1.30.0/Ringside-Setup.exe"
+        );
+        let current = Version::parse("1.29.0").unwrap();
+        let upstream = r#"{"tag_name":"v1.30.0","assets":[{"name":"Codenotch-Setup.exe"}]}"#;
+        assert!(newer_windows_release(upstream, &current).is_err());
+    }
+
+    #[test]
+    fn a_repository_with_no_release_yet_is_not_a_failed_check() {
+        let current = Version::parse("1.30.0").unwrap();
+        let status = |code| {
+            let response = ureq::Response::new(code, "status", "").unwrap();
+            release_answer(Err(ureq::Error::Status(code, response)), &current)
+        };
+        assert_eq!(status(404), Ok(None));
+        assert!(status(403).is_err());
+        assert!(status(500).is_err());
     }
 
     #[test]

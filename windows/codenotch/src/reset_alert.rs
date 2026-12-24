@@ -186,7 +186,7 @@ fn show_on_main(app: &AppHandle, event: ResetEvent, token: u64) -> Result<(), St
         token,
         title: format!("{provider_name} {}", word_renewed(&lang)),
         subtitle: format!("{window_label} {}", word_renewed(&lang)),
-        status: format!("{} · {}%", word_quota_available(&lang), traymenu::pct(event.used_fraction)),
+        status: format!("{} · {}", word_quota_available(&lang), traymenu::percent(&traymenu::pct(event.used_fraction), &lang)),
         next: event
             .next_reset_at
             .map(|at| traymenu::reset_text(at, now, &lang))
@@ -204,7 +204,7 @@ fn show_on_main(app: &AppHandle, event: ResetEvent, token: u64) -> Result<(), St
         let _ = stale.destroy();
     }
     let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("reset-alert.html".into()))
-        .title("Codenotch")
+        .title("Ringside")
         .inner_size(CARD_W, CARD_H)
         .decorations(false)
         .transparent(true)
@@ -302,6 +302,7 @@ fn word_renewed(lang: &str) -> &'static str {
         "ja" => "更新されました",
         "uk" => "оновлено",
         "ko" => "갱신됨",
+        "tr" => "sıfırlandı",
         _ => "renewed",
     }
 }
@@ -316,6 +317,7 @@ fn word_quota_available(lang: &str) -> &'static str {
         "ja" => "利用枠が回復しました",
         "uk" => "Ліміт знову доступний",
         "ko" => "할당량 사용 가능",
+        "tr" => "Kota kullanılabilir",
         _ => "Quota available",
     }
 }
@@ -330,6 +332,7 @@ fn word_dismiss(lang: &str) -> &'static str {
         "ja" => "閉じる",
         "uk" => "Закрити",
         "ko" => "닫기",
+        "tr" => "Kapat",
         _ => "Dismiss",
     }
 }
