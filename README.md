@@ -180,7 +180,8 @@ Two Claude Code logins are two rings. Anyone who keeps a work account apart with
 personal one, with its own limits, its own sessions and its own row in Settings.
 Any `~/.claude-<slug>` directory Claude Code has run against is found
 automatically, and you can also add or rescan profiles in **Settings → Accounts →
-Additional Accounts** without restarting Codenotch. The default `~/.claude` always
+Additional Accounts** without restarting Codenotch. Adding a Claude, Codex or
+Command Code account there opens its sign-in. The default `~/.claude` always
 comes first, the rest in alphabetical order, so the rings never swap places.
 Accounts that Escouade keeps under `~/.escouade/claude/<name>` are found the same
 way and come after those. When several profiles exist for a provider, **Use Only

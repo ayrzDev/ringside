@@ -59,6 +59,67 @@ final class ConfiguredProfileTests: XCTestCase {
         XCTAssertTrue(ProfileFamily.isExtraProfile(providerID: "claude-work"))
     }
 
+    // MARK: - Names for new profiles
+
+    func testSlugForNewProfileFoldsLatinLettersToASCII() {
+        XCTAssertEqual(ProfileFamily.claude.slugForNewProfile("İş"), "is")
+        XCTAssertEqual(ProfileFamily.claude.slugForNewProfile("kişisel"), "kisisel")
+        XCTAssertEqual(ProfileFamily.claude.slugForNewProfile("ığüşöç"), "igusoc")
+    }
+
+    func testSlugForNewProfileKeepsOtherScriptsAndRejectsEmpty() {
+        XCTAssertEqual(ProfileFamily.claude.slugForNewProfile("工作"), "工作")
+        XCTAssertNil(ProfileFamily.claude.slugForNewProfile(""))
+    }
+
+    func testSlugNormalizationDoesNotFoldExistingNames() {
+        XCTAssertEqual(ProfileFamily.claude.normalizeSlug("iş"), "iş")
+        XCTAssertEqual(ProfileFamily.claude.normalizeSlug("工作"), "工作")
+    }
+
+    func testAddProfileWithTurkishNameCreatesASCIIDirectory() {
+        let (defaults, suiteName) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let preferences = Preferences(defaults: defaults)
+
+        let added = preferences.addProfile(family: .claude, slug: "İş", home: root)
+
+        XCTAssertEqual(added, ConfiguredProfile(family: .claude, slug: "is"))
+        XCTAssertTrue(preferences.isConnected("claude-is"))
+        var isDir: ObjCBool = false
+        let dir = root.appendingPathComponent(".claude-is")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.path, isDirectory: &isDir))
+        XCTAssertTrue(isDir.boolValue)
+    }
+
+    func testStoredNonASCIIProfileIsReusedWithoutATwin() {
+        let (defaults, suiteName) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let preferences = Preferences(defaults: defaults)
+        let stored = ConfiguredProfile(family: .claude, slug: "iş")
+        preferences.configuredProfiles = [stored]
+
+        let added = preferences.addProfile(family: .claude, slug: "iş", home: root)
+
+        XCTAssertEqual(added, stored)
+        XCTAssertEqual(preferences.configuredProfiles, [stored])
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: root.appendingPathComponent(".claude-is").path))
+    }
+
+    func testNonASCIIProfileFoundOnlyOnDiskIsReusedWithoutATwin() throws {
+        let (defaults, suiteName) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let preferences = Preferences(defaults: defaults)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent(".claude-iş"), withIntermediateDirectories: true)
+
+        XCTAssertEqual(preferences.slugForAdding("iş", to: .claude, home: root), "iş")
+        XCTAssertEqual(preferences.addProfile(family: .claude, slug: "iş", home: root)?.id, "claude-iş")
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: root.appendingPathComponent(".claude-is").path))
+    }
+
     // MARK: - Configured slugs in Profile discovery
 
     func testConfiguredSlugsAreDiscoveredBeforeCredentialsExist() {

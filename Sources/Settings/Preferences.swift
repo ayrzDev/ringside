@@ -1528,6 +1528,21 @@ final class Preferences: ObservableObject {
         Set(configuredProfiles.filter { $0.family == family }.map(\.slug))
     }
 
+    /// The slug `addProfile` will use for a typed name. A profile that already
+    /// exists under a non-ASCII slug, stored or only found on disk, keeps it:
+    /// folding the name again would create a twin beside it.
+    func slugForAdding(_ raw: String,
+                       to family: ProfileFamily,
+                       home: URL = FileManager.default.homeDirectoryForCurrentUser) -> String? {
+        if let typed = family.normalizeSlug(raw),
+           configuredSlugs(for: family).contains(typed)
+            || FileManager.default.fileExists(
+                atPath: family.configDirectory(forSlug: typed, home: home).path) {
+            return typed
+        }
+        return family.slugForNewProfile(raw)
+    }
+
     /// Adds or re-activates a secondary account profile, creates its isolated
     /// directory on disk, connects its ring, and places it beside its family's
     /// existing accounts when a manual order is in use.
@@ -1536,7 +1551,7 @@ final class Preferences: ObservableObject {
                     slug rawSlug: String,
                     home: URL = FileManager.default.homeDirectoryForCurrentUser,
                     createDirectory: Bool = true) -> ConfiguredProfile? {
-        guard let slug = family.normalizeSlug(rawSlug) else { return nil }
+        guard let slug = slugForAdding(rawSlug, to: family, home: home) else { return nil }
         let profile = ConfiguredProfile(family: family, slug: slug)
         if createDirectory {
             try? profile.ensureDirectoryExists(home: home)

@@ -21,6 +21,22 @@ final class LocalizationTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_787_900_000)
     private let resetNow = Date(timeIntervalSince1970: 1_700_000_000)
 
+    // MARK: - Additional Accounts in Turkish
+
+    func testAdditionalAccountsTitlesInTurkish() {
+        XCTAssertEqual(L10n.t("Add Account", locale: turkish), "Hesap Ekle")
+        XCTAssertEqual(L10n.t("Additional Accounts", locale: turkish), "Ek Hesaplar")
+    }
+
+    func testAddAccountHintInTurkishKeepsPathAndName() {
+        let path = "~/.claude-is"
+        let name = "Claude (is)"
+        XCTAssertEqual(
+            L10n.t("Creates \(path) and adds \(name), then opens its sign-in. Choose the other account there; the ring fills in without restarting Codenotch.", locale: turkish),
+            "~/.claude-is oluşturulur, Claude (is) eklenir ve ardından giriş ekranı açılır. Orada diğer hesabı seçin; halka, Codenotch yeniden başlatılmadan dolar."
+        )
+    }
+
     // MARK: - ElapsedCopy
 
     func testElapsedCopyInSimplifiedChinese() {

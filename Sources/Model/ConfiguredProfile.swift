@@ -120,6 +120,18 @@ enum ProfileFamily: String, Codable, CaseIterable, Identifiable, Sendable {
         return normalized
     }
 
+    /// The slug for a profile being created, with Latin diacritics folded to
+    /// ASCII (`İş` -> `is`). The directory path is hashed into Claude's
+    /// keychain service name, so two Unicode spellings of one name could leave
+    /// a ring that never finds its login. Other scripts pass through. Not for
+    /// discovery: existing directories must keep the id they already have.
+    func slugForNewProfile(_ raw: String) -> String? {
+        // `Latin-ASCII` rather than diacritic folding, which misses `ı` and
+        // strips accents from non-Latin scripts too.
+        let folded = raw.applyingTransform(StringTransform("Latin-ASCII"), reverse: false)
+        return normalizeSlug(folded ?? raw)
+    }
+
     /// Which local multi-profile family `id` belongs to, if any. Remote SSH
     /// hosts have their own pane and lifecycle and are excluded here.
     static func family(forProviderID id: String) -> ProfileFamily? {

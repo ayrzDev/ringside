@@ -941,11 +941,57 @@ struct SettingsView: View {
 
     private var accountsPane: some View {
         Form {
+            if needsSetup { Section { setupNote } }
+            // First, not last: below every provider nobody found out that a
+            // second account could be added at all.
+            Section(L10n.t("Additional Accounts")) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Picker(L10n.t("Provider"), selection: $newProfileFamily) {
+                            ForEach(ProfileFamily.allCases) { family in
+                                Text(family.title).tag(family)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .frame(width: 150)
+
+                        // As a prompt too: a grouped form draws the title as a
+                        // label, and `labelsHidden` left the field blank.
+                        TextField(L10n.t("Profile name (e.g. work, personal)"), text: $newProfileSlug,
+                                  prompt: Text(L10n.t("Profile name (e.g. work, personal)")))
+                            .textFieldStyle(.roundedBorder)
+                            .labelsHidden()
+                            .frame(maxWidth: 240)
+                            .onSubmit { addConfiguredProfile() }
+
+                        Button(L10n.t("Add Account")) {
+                            addConfiguredProfile()
+                        }
+                        .disabled(normalizedNewSlug == nil)
+
+                        Spacer(minLength: 4)
+
+                        Button {
+                            rescanProfiles?()
+                            accounts = providers()
+                        } label: {
+                            Label(L10n.t("Rescan"), systemImage: "arrow.clockwise")
+                        }
+                        .help(L10n.t("Scan your home directory for new profile folders without restarting Codenotch."))
+                    }
+
+                    Text(addProfileHint)
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
             // Split in two, because ordering only means anything for the
             // first group: a provider switched off has no ring in the notch,
             // so dragging it was arranging something that is not on screen.
             Section(L10n.t("Connected")) {
-                if needsSetup { setupNote }
                 Picker(L10n.t("Order rings"), selection: $preferences.ringOrder) {
                     ForEach(RingOrder.allCases) { Text($0.title).tag($0) }
                 }
@@ -1030,47 +1076,6 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Section(L10n.t("Additional Accounts")) {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        Picker(L10n.t("Provider"), selection: $newProfileFamily) {
-                            ForEach(ProfileFamily.allCases) { family in
-                                Text(family.title).tag(family)
-                            }
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                        .frame(width: 150)
-
-                        TextField(L10n.t("Profile name (e.g. work, personal)"), text: $newProfileSlug)
-                            .textFieldStyle(.roundedBorder)
-                            .labelsHidden()
-                            .frame(maxWidth: 240)
-                            .onSubmit { addConfiguredProfile() }
-
-                        Button(L10n.t("Add Account")) {
-                            addConfiguredProfile()
-                        }
-                        .disabled(normalizedNewSlug == nil)
-
-                        Spacer(minLength: 4)
-
-                        Button {
-                            rescanProfiles?()
-                            accounts = providers()
-                        } label: {
-                            Label(L10n.t("Rescan"), systemImage: "arrow.clockwise")
-                        }
-                        .help(L10n.t("Scan your home directory for new profile folders without restarting Codenotch."))
-                    }
-
-                    Text(addProfileHint)
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
             }
         }
         .formStyle(.grouped)
@@ -1909,14 +1914,18 @@ struct SettingsView: View {
     }
 
     private var normalizedNewSlug: String? {
-        newProfileFamily.normalizeSlug(newProfileSlug)
+        preferences.slugForAdding(newProfileSlug, to: newProfileFamily)
     }
 
     private var addProfileHint: String {
         let slug = normalizedNewSlug ?? "work"
         let path = newProfileFamily.displayPath(forSlug: slug)
         let name = newProfileFamily.displayName(forSlug: slug)
-        return L10n.t("Creates \(path) and adds \(name) above. Click Sign in on its row to authenticate without restarting Codenotch.")
+        // Its extra profiles have no sign-in Codenotch can open.
+        if newProfileFamily == .antigravity {
+            return L10n.t("Creates \(path) and adds \(name). Sign in to Antigravity with that folder and the ring fills in without restarting Codenotch.")
+        }
+        return L10n.t("Creates \(path) and adds \(name), then opens its sign-in. Choose the other account there; the ring fills in without restarting Codenotch.")
     }
 
     private func addConfiguredProfile() {
@@ -1925,6 +1934,8 @@ struct SettingsView: View {
         rescanProfiles?()
         accounts = providers()
         connect(added.id)
+        // Same as switching a row on, so adding does not end in a hunt for it.
+        _ = signIn(added.id)
     }
 
     private func familyCount(for providerID: String) -> Int {
