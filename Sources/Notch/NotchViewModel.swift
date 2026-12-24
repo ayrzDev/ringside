@@ -23,9 +23,15 @@ final class NotchViewModel: ObservableObject {
     }
 
     func updateSnapshots(_ providerSnapshots: [ProviderSnapshot]) {
-        let hoveredID = hoveredSnapshot?.id
+        let hovered = hoveredSnapshot
         let next = ProviderOrder.cells(from: providerSnapshots, keeping: snapshots).map(decorated).map(Costs.decorate)
-        let nextHoveredIndex = hoveredID.flatMap { id in next.firstIndex { $0.id == id } }
+        // Failing the same cell, the one its account moved to: a group that
+        // forms or falls to one account changes id under the pointer.
+        let nextHoveredIndex = hovered.flatMap { old in
+            next.firstIndex { $0.id == old.id } ?? next.firstIndex {
+                $0.accountGroup?.contains(old.id) == true || old.accountGroup?.contains($0.id) == true
+            }
+        }
         if hoveredIndex != nextHoveredIndex { hoveredIndex = nextHoveredIndex }
         snapshots = next
     }
@@ -90,7 +96,9 @@ final class NotchViewModel: ObservableObject {
     @Published var activeResetAlert: UsageResetEvent?
 
     func resetAlertIndex(for event: UsageResetEvent) -> Int? {
-        snapshots.firstIndex { $0.id == event.providerID }
+        snapshots.firstIndex {
+            $0.id == event.providerID || $0.accountGroup?.contains(event.providerID) == true
+        }
     }
 
     /// Whether the notch is open or folded away to its pill.
@@ -117,8 +125,28 @@ final class NotchViewModel: ObservableObject {
 
     @Published private(set) var refreshingCells: Set<String> = []
 
+    /// How recently an account must have answered for a click on its group
+    /// to leave it alone.
+    static let groupRefreshSpacing: TimeInterval = 20
+
+    /// What a click on a cell fetches: the cell, or the accounts behind it
+    /// that are due. With none due, the one the ring shows: a click is never
+    /// ignored, and never costs a request per account twice over.
+    func refreshTargets(for snapshot: ProviderSnapshot,
+                        lastFetched: (String) -> Date? = { _ in nil },
+                        now: Date = Date()) -> [ProviderSnapshot] {
+        guard let accounts = snapshot.accountGroup?.accounts.map(\.snapshot) else { return [snapshot] }
+        let due = accounts.filter { account in
+            lastFetched(account.id).map { now.timeIntervalSince($0) >= Self.groupRefreshSpacing } ?? true
+        }
+        return due.isEmpty ? Array(accounts.prefix(1)) : due
+    }
+
     func isRefreshing(_ snapshot: ProviderSnapshot) -> Bool {
-        snapshot.localModel == nil
+        if let group = snapshot.accountGroup {
+            return group.accounts.contains { refreshing.contains($0.id) }
+        }
+        return snapshot.localModel == nil
             ? refreshing.contains(snapshot.providerID)
             : refreshingCells.contains(snapshot.id)
     }
@@ -1343,6 +1371,12 @@ final class NotchViewModel: ObservableObject {
     /// A provider with no activity source gets none, rather than borrowing
     /// somebody else's.
     func activity(for snapshot: ProviderSnapshot) -> ActivitySummary? {
+        if let group = snapshot.accountGroup {
+            var seen: Set<String> = []
+            return ActivitySummary(sessions: group.accounts
+                .flatMap { sessions[$0.id] ?? [] }
+                .filter { seen.insert($0.id).inserted })
+        }
         guard let model = snapshot.localModel else { return activity(for: snapshot.providerID) }
         if let local = localActivities[snapshot.id] {
             return ActivitySummary(sessions: [AgentSession(id: snapshot.id, name: local.label,
@@ -1449,6 +1483,9 @@ final class NotchViewModel: ObservableObject {
         #endif
         return snapshots.map { snapshot in
             if snapshot.id == TasksProvider.providerID { return TasksCard.height() }
+            if let group = snapshot.accountGroup {
+                return groupCardReserve(group, sessionCap: sessionCap)
+            }
             return NotchLayout.cardHeight(windowCount: snapshot.windows.count,
                 groupCount: Set(snapshot.windows.compactMap(\.group)).count,
                 moneyWindowCount: snapshot.windows.filter { $0.money != nil }.count,
@@ -1469,6 +1506,55 @@ final class NotchViewModel: ObservableObject {
                 showsDeepSeekPricing: deepSeekPricingEnabled,
                 costRows: costRows(for: snapshot))
         }.max() ?? 0
+    }
+
+    /// How tall a grouped card may be on this screen.
+    ///
+    /// Its own budget rather than `cardBudget`: this one is read while the
+    /// gaps between cells are being solved, so it may not depend on them, and
+    /// it is in the card's own points — the card is not drawn at the notch's
+    /// size.
+    private var groupCardBudget: CGFloat {
+        guard screenSize != .zero else { return .greatestFiniteMagnitude }
+        let taken = edge.isVertical
+            ? NotchLayout.shapeLength(cellCount: snapshots.count, edge: edge, flare: flare) * sizeScale
+                + 2 * NotchLayout.cardCorner
+            : notchDrawnDepth + NotchLayout.tailGap + NotchLayout.tailLength
+        return screenSize.height - taken - NotchLayout.screenEdgeClearance
+    }
+
+    /// How many accounts a grouped card lists; the rest are counted.
+    func accountCap(for snapshot: ProviderSnapshot) -> Int {
+        guard let group = snapshot.accountGroup else { return 0 }
+        guard screenSize != .zero else {
+            return min(group.total, NotchLayout.defaultAccountCap)
+        }
+        return NotchLayout.accountsFitting(group, cardBudget: groupCardBudget,
+                                           sessionCount: activity(for: snapshot)?.sessions.count ?? 0,
+                                           sessionCap: sessionCap,
+                                           typographyScale: typographyScale)
+    }
+
+    func groupCardHeight(for snapshot: ProviderSnapshot) -> CGFloat {
+        guard let group = snapshot.accountGroup else { return 0 }
+        return NotchLayout.groupCardHeight(group, shown: accountCap(for: snapshot),
+                                           sessionCount: activity(for: snapshot)?.sessions.count ?? 0,
+                                           sessionCap: sessionCap,
+                                           typographyScale: typographyScale)
+    }
+
+    /// The room the panel keeps for a grouped card, whatever its sessions are
+    /// doing: the whole of it, or all the screen allows.
+    private func groupCardReserve(_ group: AccountGroup, sessionCap: Int) -> CGFloat {
+        let height = { (shown: Int) in
+            NotchLayout.groupCardHeight(group, shown: shown, sessionCount: sessionCap + 1,
+                                        sessionCap: sessionCap,
+                                        typographyScale: self.typographyScale)
+        }
+        let listed = screenSize == .zero ? min(group.total, NotchLayout.defaultAccountCap) : group.total
+        // Never less than one account over a full session list: that much is
+        // drawn whatever the screen says.
+        return max(min(height(listed), groupCardBudget), height(1))
     }
 
     func maxCardHeight(cellCount: Int) -> CGFloat {

@@ -99,7 +99,10 @@ private enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .notifications: return L10n.t("What Ringside tells you, and when.")
         case .costs:         return L10n.t("What each project spent of each login's allowance.")
         case .tasks:         return L10n.t("The day's tasks on a ring, and a focus timer.")
-        case .general:       return L10n.t("Startup, updates and everything else.")
+        case .general:
+            return Updater.hasFeed(in: .main)
+                ? L10n.t("Startup, updates and everything else.")
+                : L10n.t("Startup and everything else.")
         }
     }
 
@@ -1221,6 +1224,13 @@ struct SettingsView: View {
                 Toggle(L10n.t("Hide accounts with nothing left to spend"),
                        isOn: $preferences.hideDepletedAccounts)
                 Text(L10n.t("When the 5-hour or the weekly window is at 0% remaining, the account leaves the notch and the menu bar until a window resets — the menu behind the menu bar item still lists it. Stale readings stay: an old number is not proof the account is empty."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Toggle(L10n.t("One ring per provider"),
+                       isOn: $preferences.groupsAccountsByProvider)
+                Text(L10n.t("Accounts of the same provider share one ring. It shows the account with the most left; hover to see them all. Off, every account has its own ring."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

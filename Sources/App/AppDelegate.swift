@@ -103,6 +103,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             enabled: paced)
     }
 
+    /// The grouped card's account names — see `AccountGrouping.names`.
+    ///
+    /// Never `UsageProvider.account()`, which can reach the keychain.
+    @MainActor private func accountNames(for snapshots: [ProviderSnapshot]) -> [String: String] {
+        AccountGrouping.names(
+            for: snapshots,
+            nickname: { preferences?.nickname(for: $0) },
+            claudeAddress: { id in claudeProfiles.first { $0.id == id }?.signedInAddress() },
+            codexProfiles: codexProfiles,
+            codexEmail: { profile in
+                codexEmails.value(for: profile.authURL) {
+                    CodexCredentials.account(from: profile.authURL, source: profile.sourceName)?.label
+                }
+            })
+    }
+
+    private var codexEmails = FileReadCache()
+
     /// Every Claude Code configuration directory on this Mac — `~/.claude` and
     /// any `~/.claude-<slug>` — found at launch and updated when profiles are
     /// added or discovered in Settings. Each gets a usage provider and a
@@ -1044,27 +1062,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // choices are six, so the two ring-lead choices are nested.
             let displayOptions = preferences.$claudeDailyPaceRing.combineLatest(
                 preferences.$weeklyHeadline.combineLatest(preferences.$fullestLimitHeadline),
-                preferences.$ringOrder, preferences.$hideDepletedAccounts)
+                preferences.$ringOrder,
+                preferences.$hideDepletedAccounts.combineLatest(preferences.$groupsAccountsByProvider))
             store.$notchSnapshots
                 .combineLatest(displayOptions)
                 .receive(on: RunLoop.main)
-                .sink { [weak fleet] snapshots, options in
-                    let (paced, (weekly, fullest), order, hideDepleted) = options
+                .sink { [weak self, weak fleet] snapshots, options in
+                    let (paced, (weekly, fullest), order, (hideDepleted, groups)) = options
                     // Before the derivations: the daily pace ring is advisory,
                     // not a spending gate, and judging off it would hide an
                     // account that overspent today's share while the session
                     // still has room.
                     let usable = hideDepleted ? snapshots.filter { !$0.isDepleted } : snapshots
-                    var drawn = Self.drawn(usable, weekly: weekly, paced: paced,
-                                           fullest: fullest)
-                    switch order.canonical {
-                    case .deficit:   drawn = ProviderOrder.byBurnDeficit(drawn, now: Date())
-                    case .expiring:  drawn = ProviderOrder.byExpiringFirst(drawn, now: Date())
-                    case .remaining: drawn = ProviderOrder.byRemainingUsage(drawn)
-                    case .manual:    break
-                    default:         break
+                    let ordered = { (cells: [ProviderSnapshot]) -> [ProviderSnapshot] in
+                        switch order.canonical {
+                        case .deficit:   return ProviderOrder.byBurnDeficit(cells, now: Date())
+                        case .expiring:  return ProviderOrder.byExpiringFirst(cells, now: Date())
+                        case .remaining: return ProviderOrder.byRemainingUsage(cells)
+                        case .manual:    return cells
+                        default:         return cells
+                        }
                     }
-                    fleet?.setSnapshots(drawn)
+                    let drawn = Self.drawn(usable, weekly: weekly, paced: paced,
+                                           fullest: fullest)
+                    guard groups else {
+                        fleet?.setSnapshots(ordered(drawn))
+                        return
+                    }
+                    // Grouped before ordering, so auto-order places a provider
+                    // by the account its ring shows. The menu's model keeps
+                    // every account: the Detail panel and Codedock find one
+                    // by its own id.
+                    let collapsed = AccountGrouping.collapse(
+                        Self.drawn(snapshots, weekly: weekly, paced: paced, fullest: fullest),
+                        judging: snapshots,
+                        names: self?.accountNames(for: snapshots) ?? [:],
+                        hideDepleted: hideDepleted)
+                    fleet?.setSnapshots(ordered(collapsed), menu: ordered(drawn))
                 }
                 .store(in: &cancellables)
 
@@ -1099,6 +1133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             store.start()
             fleet.onRefresh = { [weak store] in store?.refreshNow(freshness: .fromSource) }
             fleet.onLook = { [weak store] in store?.refreshBecauseSomeoneIsLooking() }
+            fleet.lastFetched = { [weak store] in store?.lastFetched(providerID: $0) }
             fleet.onRefreshProvider = { [weak store] id in
                 await store?.refresh(providerID: id, freshness: .fromSource)?.value
             }

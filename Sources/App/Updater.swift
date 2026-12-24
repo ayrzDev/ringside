@@ -66,7 +66,7 @@ final class Updater: NSObject, ObservableObject, SPUUpdaterDelegate {
     /// The plist's `SUEnableAutomaticChecks: false` is not enough on its own:
     /// the defaults domain is shared with an original install, and what Sparkle
     /// stored there overrides the plist. So without a feed it is never started.
-    static func hasFeed(in bundle: Bundle) -> Bool {
+    nonisolated static func hasFeed(in bundle: Bundle) -> Bool {
         bundle.object(forInfoDictionaryKey: "SUFeedURL") != nil
     }
 

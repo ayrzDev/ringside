@@ -367,6 +367,36 @@ private struct ActivityArc: View {
     }
 }
 
+/// "3/8" on a grouped ring: accounts that can be used, of all connected. Its
+/// own dark ground, so it reads over any arc and any notch surface.
+private struct AccountCountBadge: View {
+    let available: Int
+    let total: Int
+    let notchScale: CGFloat
+
+    /// Below this the digits stop being readable, so the badge is drawn larger
+    /// against its ring — only joined to the hardware notch is it that small.
+    private static let smallestScale: CGFloat = 0.75
+
+    private var enlargement: CGFloat { max(1, Self.smallestScale / max(notchScale, 0.01)) }
+
+    var body: some View {
+        Text(verbatim: "\(available)/\(total)")
+            .font(.system(size: Design.fontSize(capPixels: 20) * enlargement,
+                          weight: .bold).monospacedDigit())
+            .foregroundStyle(available == 0 ? Palette.critical : Color.white)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, Design.px(9))
+            .background(Capsule().fill(Color.black))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.35), lineWidth: 0.5))
+            // Grown downward into the ring's margin, clear of the glyph. An
+            // offset moves no layout.
+            .offset(y: (enlargement - 1) * Design.px(34))
+            .accessibilityHidden(true)
+    }
+}
+
 struct ProviderCell: View {
     let snapshot: ProviderSnapshot
     var activity: ActivitySummary?
@@ -391,6 +421,9 @@ struct ProviderCell: View {
     var shutRingsWhenSpent: Bool = true
     var showsUsagePace: Bool? = nil
     var now: Date = Date()
+    /// The scale the cell is drawn at, so a grouped ring's count can keep a
+    /// legible size where the notch is shrunk to the hardware's own.
+    var notchScale: CGFloat = 1
 
     @AppStorage(Preferences.showUsagePaceKey) private var showUsagePace = false
 
@@ -443,6 +476,14 @@ struct ProviderCell: View {
                 paceMarkerFraction: headlinePaceMarker,
                 weeklyPaceMarkerFraction: weeklyPaceMarker
             )
+            // Over the ring and inside its frame: the cell's size is what the
+            // panel's geometry is solved from.
+            .overlay(alignment: .bottom) {
+                if let group = snapshot.accountGroup {
+                    AccountCountBadge(available: group.available, total: group.total,
+                                      notchScale: notchScale)
+                }
+            }
             if showsReading { reading }
         }
         .frame(height: NotchLayout.cellExtent)
@@ -454,7 +495,12 @@ struct ProviderCell: View {
     var accessibilityText: String {
         snapshot.localModel.map {
             "\($0.brand.map { "\($0.displayName), " } ?? "")\($0.name), \(snapshot.displayName) local, \(snapshot.showsLocalPerformance ? (snapshot.localPerformance.map { "Last generation speed \($0.speedText), \($0.band.label)" } ?? "Speed not measured") : "Loaded"), \($0.detail)\(localActivityText)\(localLedgerText)"
-        } ?? "\(snapshot.displayName), \(readingText)"
+        } ?? "\(snapshot.displayName), \(readingText)\(groupText)"
+    }
+
+    private var groupText: String {
+        guard let group = snapshot.accountGroup else { return "" }
+        return ", " + L10n.t("\(group.available) of \(group.total) available")
     }
 
     /// What the model is doing, the way the tooltip's header says it.

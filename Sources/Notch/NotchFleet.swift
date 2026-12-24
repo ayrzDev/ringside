@@ -93,6 +93,7 @@ final class NotchFleet {
     /// them, so two screens' notches opening together are one fetch.
     var onLook: (() -> Void)?
     var onRefreshProvider: ((String) async -> Void)?
+    var lastFetched: ((String) -> Date?)?
     var onOpenSettings: (() -> Void)?
     /// The notch's answer to an update it offered.
     var onUpdateChoice: ((UpdateChoice) -> Void)?
@@ -316,7 +317,7 @@ final class NotchFleet {
     func apply(typographyScale: CGFloat) {
         self.typographyScale = typographyScale
         for controller in controllers.values {
-            controller.model.typographyScale = typographyScale
+            controller.apply(typographyScale: typographyScale)
         }
     }
 
@@ -367,7 +368,8 @@ final class NotchFleet {
 
     // MARK: - Readings
 
-    func setSnapshots(_ snapshots: [ProviderSnapshot]) {
+    /// `menu` is what the menu's model takes where the notches group accounts.
+    func setSnapshots(_ snapshots: [ProviderSnapshot], menu: [ProviderSnapshot]? = nil) {
         // A pure reorder (same rings, new order) glides: without the
         // animation the rings jump to their new places, which is what
         // enabling a sort looked like. Value changes ride unanimated, so a
@@ -379,12 +381,13 @@ final class NotchFleet {
         self.snapshots = snapshots
         let now = Date()
         for model in models {
+            let cells = model === menuModel ? menu ?? snapshots : snapshots
             if isReorder {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                    model.updateSnapshots(snapshots)
+                    model.updateSnapshots(cells)
                 }
             } else {
-                model.updateSnapshots(snapshots)
+                model.updateSnapshots(cells)
             }
             model.now = now
         }
@@ -597,6 +600,7 @@ final class NotchFleet {
         controller.onRefresh = onRefresh
         controller.onLook = { [weak self] in self?.onLook?() }
         controller.onRefreshProvider = onRefreshProvider
+        controller.lastFetched = lastFetched
         controller.onOpenSettings = onOpenSettings
         controller.model.onOpenSettings = onOpenSettings
         controller.model.onFocusSession = onFocusSession

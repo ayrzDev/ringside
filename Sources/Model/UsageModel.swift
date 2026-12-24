@@ -324,7 +324,7 @@ struct UsageBlock: Equatable {
 }
 
 struct ProviderSnapshot: Identifiable, Equatable {
-    let id: String
+    var id: String
     /// The provider's own name, or the one chosen for the account in
     /// Settings; the store swaps it in before anything reads the snapshot.
     var displayName: String
@@ -364,6 +364,9 @@ struct ProviderSnapshot: Identifiable, Equatable {
     var sourceProviderID: String?
     var customIconFilename: String?
     var customStatusMessage: String?
+    /// Set on the one cell that stands for several accounts — see
+    /// `AccountGrouping`. Only the notch's own list ever carries it.
+    var accountGroup: AccountGroup?
 
     var providerID: String { sourceProviderID ?? id }
 

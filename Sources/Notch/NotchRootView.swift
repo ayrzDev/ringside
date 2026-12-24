@@ -176,7 +176,8 @@ struct NotchRootView: View {
                         deepSeekPricingEnabled: model.deepSeekPricingEnabled,
                         deepSeekPricingSchedule: model.deepSeekPricingSchedule,
                         tailOffset: tooltipTailOffset(index: index, snapshot: snapshot),
-                        onFocusSession: model.onFocusSession
+                        onFocusSession: model.onFocusSession,
+                        accountCap: model.accountCap(for: snapshot)
                     )
                         // Deliberately *no* `.id` here: the card is one object
                         // that travels and resizes between cells, which reads
@@ -578,7 +579,8 @@ struct NotchRootView: View {
                 showsWeeklyReading: model.weeklyReading,
                 showsReading: model.showsCellReading,
                 showsRemaining: model.showsRemainingInNotch,
-                shutRingsWhenSpent: model.shutRingsWhenSpent
+                shutRingsWhenSpent: model.shutRingsWhenSpent,
+                notchScale: model.sizeScale
             )
                 // The ring colours were sampled for a black notch and go faint
                 // over the floating slab's clear glass on a light desktop, so
@@ -726,6 +728,7 @@ struct NotchRootView: View {
     /// The card's extent across the stack (its height on a horizontal edge).
     private func cardAcross(_ snapshot: ProviderSnapshot) -> CGFloat {
         if snapshot.id == TasksProvider.providerID { return TasksCard.height() }
+        if snapshot.accountGroup != nil { return model.groupCardHeight(for: snapshot) }
         return NotchLayout.cardHeight(
             windowCount: snapshot.windows.count,
             groupCount: snapshot.windowGroupCount,
@@ -733,7 +736,7 @@ struct NotchRootView: View {
             moneyResetCount: snapshot.windows.filter { $0.money != nil && $0.resetsAt != nil }.count,
             moneyProjectionCount: snapshot.windows.filter { $0.money != nil && $0.usageProjection(now: model.now) != nil }.count,
             usageDetailGroupCount: snapshot.usageDetail?.visibleGroups.count ?? 0,
-            sessionCount: snapshot.localModel == nil ? (model.activity(for: snapshot.id)?.sessions.count ?? 0) : 0,
+            sessionCount: snapshot.localModel == nil ? (model.activity(for: snapshot)?.sessions.count ?? 0) : 0,
             sessionCap: model.sessionCap,
             statusMessage: snapshot.statusMessage,
             blockMessage: snapshot.block?.summary(now: model.now),

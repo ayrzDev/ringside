@@ -544,6 +544,126 @@ enum NotchLayout {
         return height
     }
 
+    // A grouped card: one compact block per account.
+
+    static let accountRowGap = Design.px(8)
+    /// What to assume before the panel knows which screen it is on.
+    static let defaultAccountCap = 4
+    /// Kept clear of the screen's ends: the menu bar, and a little air.
+    static let screenEdgeClearance = Design.px(170)
+
+    /// The windows an account's block draws a bar for: the five-hour one (or
+    /// the headline, where there is none) and the week. No bar without a
+    /// denominator, the rule every card follows.
+    static func accountWindows(_ snapshot: ProviderSnapshot) -> [LimitWindow] {
+        var windows: [LimitWindow] = []
+        for window in [snapshot.fiveHourWindow ?? snapshot.headline, snapshot.weeklyLimitWindow] {
+            guard let window, window.usedFraction != nil,
+                  !windows.contains(where: { $0.id == window.id }) else { continue }
+            windows.append(window)
+        }
+        return windows
+    }
+
+    /// Why an account cannot be read, in the wording its own card would use.
+    /// An account signed out or refused may still hold its last figures, which
+    /// silences `statusMessage`, so it is asked as though it held none.
+    static func accountNote(_ snapshot: ProviderSnapshot) -> String? {
+        switch snapshot.status {
+        case .ok, .stale:
+            return snapshot.statusMessage
+        // Short, because the single card's sentences run to several lines
+        // and there is a row here per account.
+        case .needsAuth, .signedOutByOwner:
+            return L10n.t("Signed out — sign in again in Settings")
+        case .accessDenied:
+            return L10n.t("Access refused — allow it in Settings")
+        case .unsupported, .error:
+            var unread = snapshot
+            unread.windows = []
+            return unread.statusMessage
+        }
+    }
+
+    /// The room a blocked account's line takes. Measured with its reset time
+    /// spelled out, so the height does not change as that time nears.
+    static func accountBlockLineHeight(_ block: UsageBlock,
+                                       typographyScale: CGFloat = 1) -> CGFloat {
+        bodyTextHeight(block.summary(now: .distantPast), scale: typographyScale)
+    }
+
+    /// The lines under an account's name that are not a window: that it is
+    /// blocked, or why there is nothing to read. Never capped: the end of
+    /// such a sentence is what to do about it.
+    static func accountNoteHeight(_ snapshot: ProviderSnapshot,
+                                  typographyScale: CGFloat = 1) -> CGFloat {
+        let blocked = snapshot.block.map {
+            accountRowGap + accountBlockLineHeight($0, typographyScale: typographyScale)
+        } ?? 0
+        guard let message = accountNote(snapshot) else { return blocked }
+        return blocked + accountRowGap + bodyTextHeight(message, scale: typographyScale)
+    }
+
+    static func accountBlockHeight(_ snapshot: ProviderSnapshot,
+                                   typographyScale: CGFloat = 1) -> CGFloat {
+        let line = cardBodyLineHeight(scale: typographyScale)
+        // A window is a line — label, percentage, reset — over a thin bar.
+        return line + accountNoteHeight(snapshot, typographyScale: typographyScale)
+            + CGFloat(accountWindows(snapshot).count) * (line + barHeight + 2 * accountRowGap)
+    }
+
+    static func groupCardHeight(_ group: AccountGroup, shown: Int,
+                                sessionCount: Int, sessionCap: Int,
+                                typographyScale: CGFloat = 1) -> CGFloat {
+        let listed = group.accounts.prefix(max(0, shown))
+        var height = groupCardChrome(sessionCount: sessionCount, sessionCap: sessionCap,
+                                     typographyScale: typographyScale)
+        height += listed.reduce(0) {
+            $0 + accountBlockHeight($1.snapshot, typographyScale: typographyScale)
+        }
+        height += CGFloat(max(0, listed.count - 1)) * blockSpacing
+        if group.total > listed.count {
+            height += blockSpacing + cardBodyLineHeight(scale: typographyScale)
+        }
+        return height
+    }
+
+    /// Everything on a grouped card but its accounts: the header and the
+    /// sessions under them.
+    private static func groupCardChrome(sessionCount: Int, sessionCap: Int,
+                                        typographyScale: CGFloat) -> CGFloat {
+        let line = cardBodyLineHeight(scale: typographyScale)
+        var height = 2 * cardPadding
+            + max(glyphSize, cardTitleLineHeight(scale: typographyScale)) + line + headerToBlock
+        if sessionCount > 0 {
+            let rows = min(sessionCount, max(0, sessionCap))
+            height += blockSpacing + hairline
+                + CGFloat(rows) * (blockSpacing + 2 * line + sessionRowGap)
+            if sessionCount > rows { height += blockSpacing + line }
+        }
+        return height
+    }
+
+    /// As many accounts as the budget holds with the sessions under them, and
+    /// never none. One running total, so each account is measured once.
+    static func accountsFitting(_ group: AccountGroup, cardBudget: CGFloat,
+                                sessionCount: Int, sessionCap: Int,
+                                typographyScale: CGFloat = 1) -> Int {
+        let more = blockSpacing + cardBodyLineHeight(scale: typographyScale)
+        var used = groupCardChrome(sessionCount: sessionCount, sessionCap: sessionCap,
+                                   typographyScale: typographyScale)
+        var fits = 1
+        for (index, account) in group.accounts.enumerated() {
+            used += accountBlockHeight(account.snapshot, typographyScale: typographyScale)
+                + (index == 0 ? 0 : blockSpacing)
+            // Past the budget even without the "more" line: nothing further fits.
+            if used > cardBudget { break }
+            let count = index + 1
+            if used + (count < group.total ? more : 0) <= cardBudget { fits = count }
+        }
+        return fits
+    }
+
     static func modelNameHeight(_ name: String, width: CGFloat = cardTextWidth) -> CGFloat {
         min(2 * cardBodyLineHeight, bodyTextHeight(name, width: width))
     }

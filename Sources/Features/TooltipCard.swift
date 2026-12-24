@@ -914,14 +914,16 @@ enum UsageFormat {
         let hours = minutes / 60
         let remainder = minutes % 60
         if hours > 0 {
-            return remainder == 0 ? "\(hours)h" : "\(hours)h \(remainder)m"
+            // The minutes as text, so English stays unpadded under the key
+            // `ResetCopy` already uses.
+            return remainder == 0 ? L10n.t("\(hours)h") : L10n.t("\(hours)h \(String(remainder))m")
         }
-        return "\(minutes)m"
+        return L10n.t("\(minutes)m")
     }
 
     static func days(_ value: Int?) -> String {
         guard let value else { return "—" }
-        return "\(value)d"
+        return L10n.t("\(value)d")
     }
 }
 
@@ -1253,6 +1255,196 @@ private struct SessionList: View {
     }
 }
 
+// MARK: - Grouped accounts
+
+/// The card of a ring that stands for several accounts: a block per account,
+/// the one to use next first. `NotchLayout.groupCardHeight` budgets exactly
+/// these rows.
+private struct AccountGroupContent: View {
+    let snapshot: ProviderSnapshot
+    let group: AccountGroup
+    let shown: Int
+    var activity: ActivitySummary?
+    let now: Date
+    let sessionCap: Int
+    let resetTimeFormat: ResetTimeFormat
+    var onFocusSession: ((pid_t) -> Void)?
+    @AppStorage(Preferences.showsRemainingInNotchKey) private var showsRemaining = false
+    @Environment(\.tooltipSecondaryInk) private var secondaryInk
+    @Environment(\.typographyScale) private var typographyScale
+
+    private var listed: [AccountGroup.Account] { Array(group.accounts.prefix(max(0, shown))) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            TooltipHeader(title: group.title,
+                          subtitle: L10n.t("\(group.available) of \(group.total) available")) {
+                ProviderGlyphView(glyph: snapshot.glyph, customIconFilename: nil)
+                    .foregroundStyle(Palette.textPrimary)
+            }
+
+            VStack(alignment: .leading, spacing: NotchLayout.blockSpacing) {
+                ForEach(listed) { account in
+                    AccountBlock(account: account, now: now, resetTimeFormat: resetTimeFormat,
+                                 showsRemaining: showsRemaining)
+                }
+                if group.total > listed.count {
+                    Text(L10n.t("+\(group.total - listed.count) more"))
+                        .font(Typography.cardBody(scale: typographyScale))
+                        .foregroundStyle(secondaryInk)
+                }
+            }
+            .padding(.top, NotchLayout.headerToBlock)
+
+            if let activity, !activity.sessions.isEmpty {
+                SessionList(summary: activity, now: now, cap: sessionCap, onFocus: onFocusSession)
+            }
+        }
+    }
+}
+
+private struct AccountBlock: View {
+    let account: AccountGroup.Account
+    let now: Date
+    let resetTimeFormat: ResetTimeFormat
+    let showsRemaining: Bool
+    @Environment(\.tooltipSecondaryInk) private var secondaryInk
+    @Environment(\.typographyScale) private var typographyScale
+
+    private var snapshot: ProviderSnapshot { account.snapshot }
+
+    private var age: String {
+        guard snapshot.hasReading, let since = snapshot.status.staleSince, since != .distantPast
+        else { return "" }
+        return ElapsedCopy.ago(since: since, now: now)
+    }
+
+    var body: some View {
+        let line = NotchLayout.cardBodyLineHeight(scale: typographyScale)
+        VStack(alignment: .leading, spacing: NotchLayout.accountRowGap) {
+            HStack(spacing: NotchLayout.splitRowGap) {
+                Text(account.name)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Palette.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 0)
+                Text(age).foregroundStyle(secondaryInk).lineLimit(1).fixedSize()
+            }
+            .frame(height: line)
+
+            if let block = snapshot.block {
+                Text(block.summary(now: now))
+                    .foregroundStyle(Palette.critical)
+                    .frame(height: NotchLayout.accountBlockLineHeight(block, typographyScale: typographyScale),
+                           alignment: .topLeading)
+            }
+            if let message = NotchLayout.accountNote(snapshot) {
+                Text(message)
+                    .foregroundStyle(secondaryInk)
+                    .frame(height: NotchLayout.bodyTextHeight(message, scale: typographyScale),
+                           alignment: .topLeading)
+            }
+            ForEach(NotchLayout.accountWindows(snapshot)) { window in
+                AccountWindowRow(window: window, isWeekly: window.id == snapshot.weeklyID,
+                                 fidelity: snapshot.fidelity,
+                                 now: now, resetTimeFormat: resetTimeFormat,
+                                 showsRemaining: showsRemaining)
+            }
+        }
+        .font(Typography.cardBody(scale: typographyScale))
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// One window of one account: what it is, its percentage and when it resets,
+/// over a thin bar.
+private struct AccountWindowRow: View {
+    let window: LimitWindow
+    let isWeekly: Bool
+    let fidelity: Fidelity
+    let now: Date
+    let resetTimeFormat: ResetTimeFormat
+    let showsRemaining: Bool
+    @Environment(\.codenotchAccentColor) private var accentColor
+    @Environment(\.usageWatchLimit) private var watchLimit
+    @Environment(\.usageCriticalLimit) private var criticalLimit
+    @Environment(\.colorTransitionStyle) private var colorTransitionStyle
+    @Environment(\.typographyScale) private var typographyScale
+    @Environment(\.tooltipSecondaryInk) private var secondaryInk
+
+    private var used: Double { window.usedFraction ?? 0 }
+
+    private var color: Color {
+        if let override = window.bandOverride { return override.color(accent: accentColor) }
+        guard colorTransitionStyle == .ramp else {
+            return UsageBand.band(for: used, watchLimit: watchLimit, criticalLimit: criticalLimit)
+                .color(accent: accentColor)
+        }
+        return UsageBand.rampColor(for: used, watchLimit: watchLimit, accent: accentColor)
+    }
+
+    private var percent: String {
+        let halves = Percent.halves(for: used)
+        let text = L10n.t("\(showsRemaining ? halves.left : halves.used)%")
+        return fidelity.qualifier + text
+    }
+
+    private var label: String {
+        if window.isFiveHour { return L10n.t("\(5)h") }
+        if isWeekly || window.duration.map(WeeklyHeadline.week.contains) == true {
+            return L10n.t("Week")
+        }
+        return window.label
+    }
+
+    /// The reset in the card's usual words, or as the bare time where those
+    /// would not fit beside the figure: larger text, mostly.
+    private func reset(beside leading: String) -> String {
+        guard let resetsAt = window.resetsAt else { return "" }
+        let full = ResetCopy.text(for: resetsAt, now: now, format: resetTimeFormat)
+        let font = NotchLayout.cardBodyFont(scale: typographyScale)
+        let width = [leading, full].reduce(NotchLayout.splitRowGap + NotchLayout.splitRowSlack) {
+            $0 + ($1 as NSString).size(withAttributes: [.font: font]).width
+        }
+        guard width > NotchLayout.cardTextWidth else { return full }
+        if resetTimeFormat == .remaining {
+            return ResetCopy.countdown(to: resetsAt, now: now) ?? full
+        }
+        return ResetCopy.absoluteStamp(for: resetsAt, now: now)
+    }
+
+    var body: some View {
+        let leading = "\(label) · \(percent)"
+        VStack(alignment: .leading, spacing: NotchLayout.accountRowGap) {
+            HStack(spacing: NotchLayout.splitRowGap) {
+                Text(leading)
+                    .foregroundStyle(Palette.textPrimary)
+                    .monospacedDigit()
+                    .layoutPriority(1)
+                Spacer(minLength: 0)
+                Text(reset(beside: leading))
+                    .foregroundStyle(secondaryInk)
+                    .minimumScaleFactor(0.7)
+            }
+            .lineLimit(1)
+            .frame(height: NotchLayout.cardBodyLineHeight(scale: typographyScale))
+
+            GeometryReader { proxy in
+                let fraction = min(max(Percent.metered(used, showingRemaining: showsRemaining), 0), 1)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Palette.barTrack)
+                    if fraction > 0 {
+                        Capsule().fill(color)
+                            .frame(width: max(NotchLayout.barHeight, proxy.size.width * CGFloat(fraction)))
+                    }
+                }
+            }
+            .frame(height: NotchLayout.barHeight)
+        }
+    }
+}
+
 // MARK: - Shared provider detail
 
 /// Everything one provider has to say, with nothing said about where it is
@@ -1393,12 +1585,20 @@ struct TooltipCard: View {
     /// A tap on a session row jumps to that session's terminal — nil leaves
     /// the rows as plain text.
     var onFocusSession: ((pid_t) -> Void)? = nil
+    /// Accounts a grouped card lists, as the view model solved it.
+    var accountCap: Int = NotchLayout.defaultAccountCap
     @Environment(\.typographyScale) private var typographyScale
 
     /// The same figure the hover region uses, so what is drawn and what is
     /// reachable can never drift apart.
     private var height: CGFloat {
         if snapshot.id == TasksProvider.providerID { return TasksCard.height(rows: taskRows) }
+        if let group = snapshot.accountGroup {
+            return NotchLayout.groupCardHeight(group, shown: accountCap,
+                                               sessionCount: activity?.sessions.count ?? 0,
+                                               sessionCap: sessionCap,
+                                               typographyScale: typographyScale)
+        }
         return NotchLayout.cardHeight(
             windowCount: snapshot.windows.count,
             groupCount: snapshot.windowGroupCount,
@@ -1432,6 +1632,14 @@ struct TooltipCard: View {
             ZStack(alignment: .topLeading) {
                 if snapshot.id == TasksProvider.providerID {
                     TasksCard(now: now, rows: taskRows)
+                        .id(snapshot.id)
+                        .transition(.opacity.animation(NotchMotion.crossfade))
+                } else if let group = snapshot.accountGroup {
+                    AccountGroupContent(snapshot: snapshot, group: group, shown: accountCap,
+                                        activity: activity, now: now,
+                                        sessionCap: sessionCap,
+                                        resetTimeFormat: resetTimeFormat,
+                                        onFocusSession: onFocusSession)
                         .id(snapshot.id)
                         .transition(.opacity.animation(NotchMotion.crossfade))
                 } else {

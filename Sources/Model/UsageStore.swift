@@ -386,6 +386,9 @@ final class UsageStore: ObservableObject {
         }
     }
 
+    /// When the provider last answered with a reading of its own.
+    func lastFetched(providerID: String) -> Date? { lastGood[providerID]?.fetchedAt }
+
     /// Enough to list the providers in settings without exposing them.
     var providerSummaries: [ProviderSummary] {
         let models = localModelSummaries

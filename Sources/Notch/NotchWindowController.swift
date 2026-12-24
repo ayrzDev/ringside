@@ -30,6 +30,8 @@ final class NotchWindowController {
 
     /// Refetch a single provider, asked for by clicking its ring.
     var onRefreshProvider: ((String) async -> Void)?
+    /// When a provider last answered — see `NotchViewModel.refreshTargets`.
+    var lastFetched: ((String) -> Date?)?
     /// Open the settings window, asked for by clicking the handle.
     var onOpenSettings: (() -> Void)?
     /// An ⌥-drag on the pill settled at a new `model.alongOffset`. The
@@ -1200,7 +1202,8 @@ final class NotchWindowController {
                                    isRefreshing: model.isRefreshing(snapshot),
                                    weeklyRing: model.weeklyRing,
                                    showsWeeklyReading: model.weeklyReading,
-                                   showsReading: model.showsCellReading),
+                                   showsReading: model.showsCellReading,
+                                   notchScale: model.sizeScale),
                 // The rings are solid: stretching the notch does not move
                 // them off the hand.
                 offset: sign * (a + (b - a) * turned) + back)
@@ -1799,8 +1802,11 @@ final class NotchWindowController {
            let index = cellIndex(along: placement.along(of: local)),
            model.snapshots.indices.contains(index) {
             if let onRefreshProvider {
-                let snapshot = model.snapshots[index]
-                Task { await model.refresh(snapshot, using: onRefreshProvider) }
+                // One task each, so the accounts of a group fetch together.
+                for target in model.refreshTargets(for: model.snapshots[index],
+                                                   lastFetched: { lastFetched?($0) }) {
+                    Task { await model.refresh(target, using: onRefreshProvider) }
+                }
             }
         }
         // Anything else on an open notch does nothing. A click here used to
@@ -1855,6 +1861,15 @@ final class NotchWindowController {
     func apply(showsNotchReadings: Bool) {
         guard model.showsNotchReadings != showsNotchReadings else { return }
         model.showsNotchReadings = showsNotchReadings
+        relocate()
+        updateInteractiveRects()
+    }
+
+    /// A grouped card's height follows the text size, and the panel is sized
+    /// to hold it.
+    func apply(typographyScale: CGFloat) {
+        guard model.typographyScale != typographyScale else { return }
+        model.typographyScale = typographyScale
         relocate()
         updateInteractiveRects()
     }

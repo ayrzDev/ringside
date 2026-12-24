@@ -87250,6 +87250,116 @@
           }
         }
       }
+    },
+    "One ring per provider": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sağlayıcı başına tek halka"
+          }
+        }
+      }
+    },
+    "Accounts of the same provider share one ring. It shows the account with the most left; hover to see them all. Off, every account has its own ring.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aynı sağlayıcının hesapları tek halkayı paylaşır. Halka, en çok hakkı kalan hesabı gösterir; hepsini görmek için üzerine gelin. Kapalıyken her hesabın kendi halkası olur."
+          }
+        }
+      }
+    },
+    "%lld of %lld available": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld/%lld hesap müsait"
+          }
+        }
+      }
+    },
+    "+%lld more": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%lld hesap daha"
+          }
+        }
+      }
+    },
+    "%lldh": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sa"
+          }
+        }
+      }
+    },
+    "%lldd": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld gün"
+          }
+        }
+      }
+    },
+    "Startup and everything else.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başlangıç ve geri kalan her şey."
+          }
+        }
+      }
+    },
+    "%@%%": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%%%@"
+          }
+        }
+      }
+    },
+    "Signed out — sign in again in Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çıkış yapılmış — Ayarlar'dan yeniden giriş yapın"
+          }
+        }
+      }
+    },
+    "Access refused — allow it in Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erişim reddedildi — Ayarlar'dan izin verin"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
