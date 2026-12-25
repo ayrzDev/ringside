@@ -803,7 +803,8 @@ fn split_persisted(snap: &UsageSnapshot, order: &[Profile]) -> HashMap<String, V
     let mut out: HashMap<String, Vec<LimitWindow>> = HashMap::new();
     for w in &snap.windows {
         let owner = order.iter().find(|p| match &p.slug {
-            Some(sl) => w.id.ends_with(&format!("@{sl}")),
+            // Window names hold no `@`, a folder name may
+            Some(sl) => w.id.split_once('@').is_some_and(|(_, slug)| slug == sl.as_str()),
             None => !w.id.contains('@'),
         });
         if let Some(p) = owner {
@@ -1661,12 +1662,13 @@ mod tests {
     fn persisted_windows_go_back_to_the_account_that_made_them() {
         let order = vec![prof(None), prof(Some("work"))];
         let snap = UsageSnapshot {
-            windows: vec![win("session"), win("session@work"), win("weekly@gone")],
+            windows: vec![win("session"), win("session@work"), win("weekly@gone"), win("session@x@work")],
             ..Default::default()
         };
         let split = split_persisted(&snap, &order);
         assert_eq!(split[&key(&order[0])].len(), 1);
         assert_eq!(split[&key(&order[1])][0].id, "session@work");
+        assert_eq!(split[&key(&order[1])].len(), 1, "`x@work` is another folder");
         assert_eq!(split.len(), 2, "windows from an account that is gone are dropped");
     }
 

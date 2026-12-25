@@ -91,7 +91,9 @@ fn signed_in(dir: &Path) -> SignedIn {
     if let Some((seen, account)) = cache.get(&path) {
         if *seen == stamp { return account.clone(); }
     }
-    let account = std::fs::read_to_string(&path).map(|t| parse_sign_in(&t)).unwrap_or_default();
+    // Not remembered when the read fails: the file may be readable again without having changed
+    let Ok(text) = std::fs::read_to_string(&path) else { return SignedIn::default() };
+    let account = parse_sign_in(&text);
     cache.insert(path, (stamp, account.clone()));
     account
 }

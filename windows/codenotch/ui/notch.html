@@ -1753,7 +1753,7 @@ var groupsAsked=false, groupsStale=false, renderQueued=false;
 function queueRender(){
   if(renderQueued) return;
   renderQueued=true;
-  const draw=()=>{ if(!renderQueued) return; renderQueued=false; renderRing(); if(card.classList.contains('show')) renderCard(); };
+  const draw=()=>{ if(!renderQueued) return; renderQueued=false; renderRing(); if(card.classList.contains('show')){ renderCard(); armWatchdog(); } }; // the card may have grown
   requestAnimationFrame(draw); setTimeout(draw,50);
 }
 function providers(){
