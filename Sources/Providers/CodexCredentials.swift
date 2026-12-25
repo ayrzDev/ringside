@@ -41,8 +41,11 @@ enum CodexCredentials {
     /// The workspace and who is signed in to it, from one reading of the file.
     /// Nothing about the token's age: it says whose it is all the same.
     static func identity(at url: URL) -> String? {
-        guard let data = try? Data(contentsOf: url),
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        (try? Data(contentsOf: url)).flatMap(identity(of:))
+    }
+
+    static func identity(of data: Data) -> String? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let tokens = root["tokens"] as? [String: Any],
               let accountID = tokens["account_id"] as? String, !accountID.isEmpty
         else { return nil }

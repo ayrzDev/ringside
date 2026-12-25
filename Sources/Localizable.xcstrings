@@ -87470,6 +87470,523 @@
           }
         }
       }
+    },
+    "The code is wrong or the file is damaged.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kod yanlış ya da dosya bozuk."
+          }
+        }
+      }
+    },
+    "This file uses a format this version of Ringside does not know. Update Ringside and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu dosyanın biçimini Ringside'ın bu sürümü tanımıyor. Ringside'ı güncelleyip yeniden deneyin."
+          }
+        }
+      }
+    },
+    "This file is too large to be an accounts file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu dosya bir hesap dosyası olamayacak kadar büyük."
+          }
+        }
+      }
+    },
+    "Keychain access was refused. Allow it in Settings first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anahtar Zinciri erişimi reddedilmiş. Önce Ayarlar'dan izin verin."
+          }
+        }
+      }
+    },
+    "The sign-in could not be read.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oturum bilgisi okunamadı."
+          }
+        }
+      }
+    },
+    "Claude Code has not recorded which account this is. Open it once.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Code bunun hangi hesap olduğunu henüz kaydetmemiş. Bir kez açın."
+          }
+        }
+      }
+    },
+    "Switch to this account with codex-auth to export it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dışa aktarmak için codex-auth ile bu hesaba geçin."
+          }
+        }
+      }
+    },
+    "Signed out. Sign in again first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oturum kapalı. Önce yeniden giriş yapın."
+          }
+        }
+      }
+    },
+    "API key sign-ins are not exported.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API anahtarıyla yapılan girişler aktarılmaz."
+          }
+        }
+      }
+    },
+    "No subscription sign-in here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Burada abonelik girişi yok."
+          }
+        }
+      }
+    },
+    "This sign-in has expired. Sign in again first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu oturumun süresi dolmuş. Önce yeniden giriş yapın."
+          }
+        }
+      }
+    },
+    "This sign-in is not in a form Ringside knows.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu oturum bilgisi Ringside'ın tanıdığı biçimde değil."
+          }
+        }
+      }
+    },
+    "The file does not say which account this is.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosya bunun hangi hesap olduğunu belirtmiyor."
+          }
+        }
+      }
+    },
+    "This version of Ringside cannot import this kind of account.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ringside'ın bu sürümü bu tür hesabı içe aktaramaz."
+          }
+        }
+      }
+    },
+    "The file gives this account an unsafe folder name.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosya bu hesap için güvenli olmayan bir klasör adı veriyor."
+          }
+        }
+      }
+    },
+    "Already signed in on this computer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bilgisayarda zaten oturum açık."
+          }
+        }
+      }
+    },
+    "There is no free folder for this account.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu hesap için boş klasör yok."
+          }
+        }
+      }
+    },
+    "Could not save this account.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu hesap kaydedilemedi."
+          }
+        }
+      }
+    },
+    "Another Computer": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başka bilgisayar"
+          }
+        }
+      }
+    },
+    "Move accounts to another computer…": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hesapları başka bilgisayara taşı…"
+          }
+        }
+      }
+    },
+    "Import accounts…": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hesapları içe aktar…"
+          }
+        }
+      }
+    },
+    "Carry your Claude and Codex sign-ins to a Mac or Windows PC in one protected file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude ve Codex oturumlarınızı korumalı tek bir dosyayla bir Mac'e ya da Windows bilgisayara taşıyın."
+          }
+        }
+      }
+    },
+    "Could not read that file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O dosya okunamadı."
+          }
+        }
+      }
+    },
+    "Move accounts to another computer": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hesapları başka bilgisayara taşı"
+          }
+        }
+      }
+    },
+    "No Claude or Codex account is signed in on this computer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bilgisayarda oturum açık Claude ya da Codex hesabı yok."
+          }
+        }
+      }
+    },
+    "The file contains these sign-ins. Anyone who has both the file and its code can use the accounts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosya bu oturumları içerir. Dosyayı ve kodunu birlikte ele geçiren herkes hesapları kullanabilir."
+          }
+        }
+      }
+    },
+    "Using one sign-in on two computers can sign one of them out. Once the accounts are moved, sign out here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aynı oturumu iki bilgisayarda kullanmak birindeki oturumu kapatabilir. Hesapları taşıdıktan sonra burada çıkış yapın."
+          }
+        }
+      }
+    },
+    "Save File…": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosyayı kaydet…"
+          }
+        }
+      }
+    },
+    "File saved. Type this code on the other computer:": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosya kaydedildi. Bu kodu diğer bilgisayara yazın:"
+          }
+        }
+      }
+    },
+    "Do not send the code together with the file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kodu dosyayla birlikte göndermeyin."
+          }
+        }
+      }
+    },
+    "The code is shown only now. If you lose it, save a new file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kod yalnızca şimdi gösterilir. Kaybederseniz yeni bir dosya kaydedin."
+          }
+        }
+      }
+    },
+    "Copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopyala"
+          }
+        }
+      }
+    },
+    "An account could no longer be read. Check the list and save again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hesaplardan biri artık okunamadı. Listeyi kontrol edip yeniden kaydedin."
+          }
+        }
+      }
+    },
+    "Could not save the file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosya kaydedilemedi."
+          }
+        }
+      }
+    },
+    "Import accounts": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hesapları içe aktar"
+          }
+        }
+      }
+    },
+    "Type the code that was shown when the file was saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosya kaydedilirken gösterilen kodu yazın."
+          }
+        }
+      }
+    },
+    "Nothing already signed in on this computer is replaced.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bilgisayarda açık olan hiçbir oturumun üzerine yazılmaz."
+          }
+        }
+      }
+    },
+    "Import": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İçe aktar"
+          }
+        }
+      }
+    },
+    "Imported.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İçe aktarıldı."
+          }
+        }
+      }
+    },
+    "This sign-in is too large for the Mac keychain.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu oturum bilgisi Mac Anahtar Zinciri için fazla büyük."
+          }
+        }
+      }
+    },
+    "Could not save this account. Claude Code changed its settings meanwhile, so they were left as they are.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu hesap kaydedilemedi. Claude Code bu sırada ayarlarını değiştirdiği için ayarlara dokunulmadı."
+          }
+        }
+      }
+    },
+    "Close Claude Code on this computer before importing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İçe aktarmadan önce bu bilgisayarda Claude Code'u kapatın."
+          }
+        }
+      }
+    },
+    "Ringside: one ring per provider, switching accounts from the card, and moving accounts to another computer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ringside: her sağlayıcıya tek halka, karttan hesap değiştirme ve hesapları başka bilgisayara taşıma."
+          }
+        }
+      }
+    },
+    "Accounts of the same provider share a ring, and its card lists them all. A spent account takes one line, with when it opens again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aynı sağlayıcının hesapları tek halkayı paylaşır, kartı hepsini listeler. Limiti dolan hesap, ne zaman açılacağıyla birlikte tek satır kaplar."
+          }
+        }
+      }
+    },
+    "Switching accounts": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hesap değiştirme"
+          }
+        }
+      }
+    },
+    "Open an account from its card, and Ringside says when it is time to switch to another.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir hesabı kartından açın; başka hesaba geçme vakti geldiğinde Ringside söyler."
+          }
+        }
+      }
+    },
+    "Settings → Accounts saves your Claude and Codex sign-ins to a protected file, and imports one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayarlar → Hesaplar, Claude ve Codex oturumlarınızı korumalı bir dosyaya kaydeder ve böyle bir dosyayı içe aktarır."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -885,6 +885,17 @@ final class UsageStore: ObservableObject {
         refresh(providerID: providerID)
     }
 
+    /// A sign-in was written for this provider while it was running. Without
+    /// this a remembered "signed out" answers for minutes more, and
+    /// `reauthorize` would put a password dialogue in front of the person.
+    func accountArrived(providerID: String) {
+        guard let provider = providers.first(where: { $0.id == providerID }) else { return }
+        Task {
+            await provider.accountChanged()
+            refresh(providerID: providerID)
+        }
+    }
+
     /// Take the user to where this provider's account is *changed*.
     ///
     /// Same destination as signing in, but unconditional: switching accounts is

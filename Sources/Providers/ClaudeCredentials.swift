@@ -46,6 +46,12 @@ struct ClaudeCredentials {
     /// Only a person clicking "Allow access…" passes true — see
     /// `ClaudeKeychain.askAgain`. Everything on a timer passes false.
     static func read(services: [String], interactive: Bool = false) throws -> ClaudeCredentials {
+        try decode(readData(services: services, interactive: interactive), services: services)
+    }
+
+    /// The stored document, undecoded: an account transfer carries the refresh
+    /// token, which `decode` drops.
+    static func readData(services: [String], interactive: Bool = false) throws -> Data {
         guard let winner = KeychainItem.newest(services: services) else {
             Log.usage.error("keychain read failed: no item under \(services.joined(separator: ", "), privacy: .public)")
             throw UsageProviderError.needsAuth
@@ -90,7 +96,7 @@ struct ClaudeCredentials {
                 : UsageProviderError.needsAuth
         }
 
-        return try decode(data, services: services)
+        return data
     }
 
     /// Turn the stored JSON into a credential. Shared by both readers, so a

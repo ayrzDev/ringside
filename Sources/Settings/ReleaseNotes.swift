@@ -32,6 +32,24 @@ enum ReleaseNotes {
     static var all: [ReleaseNote] {
         [
             ReleaseNote(
+                version: "1.32.0",
+                headline: L10n.t("Ringside: one ring per provider, switching accounts from the card, and moving accounts to another computer."),
+                changes: [
+                    ReleaseNote.Change(
+                        title: L10n.t("One ring per provider"),
+                        detail: L10n.t("Accounts of the same provider share a ring, and its card lists them all. A spent account takes one line, with when it opens again.")
+                    ),
+                    ReleaseNote.Change(
+                        title: L10n.t("Switching accounts"),
+                        detail: L10n.t("Open an account from its card, and Ringside says when it is time to switch to another.")
+                    ),
+                    ReleaseNote.Change(
+                        title: L10n.t("Move accounts to another computer"),
+                        detail: L10n.t("Settings → Accounts saves your Claude and Codex sign-ins to a protected file, and imports one.")
+                    ),
+                ]
+            ),
+            ReleaseNote(
                 version: "1.29.0",
                 headline: L10n.t("Mistral, Qwen.ai, Venice and Factory Droid rings, more accounts added right in Settings, an optional Tasks ring, and a Claude ring that reads Claude Code's newest /usage."),
                 changes: [

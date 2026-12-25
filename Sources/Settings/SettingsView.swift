@@ -188,7 +188,7 @@ private struct VisualEffect: NSViewRepresentable {
 /// The panel's surfaces. Near-black and flat: the window a shade darker than
 /// the sidebar, hairlines instead of shadows, white at stepped opacities for
 /// text rather than system greys that shift with the desktop behind them.
-private enum SettingsPalette {
+enum SettingsPalette {
     static let window = Color(red: 0.055, green: 0.055, blue: 0.063)
     static let sidebar = Color(red: 0.086, green: 0.086, blue: 0.094)
     static let hairline = Color.white.opacity(0.07)
@@ -988,6 +988,16 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            AccountTransferSection(preferences: preferences) { ids in
+                rescanProfiles?()
+                accounts = providers()
+                for id in ids {
+                    connect(id)
+                    // A default folder keeps its id, so its ring is not rebuilt.
+                    usageStore?.accountArrived(providerID: id)
                 }
             }
 
