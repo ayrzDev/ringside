@@ -1971,7 +1971,9 @@ function codexDetail(a, isOn){
 }
 function codexBlock(a, isOn, locked){
   const signingIn = codexAuth.busy && codexAuth.profile_id === a.id;
-  const signIn = isOn && a.id !== 'default' && (!a.connected || a.status === 'needsAuth') && !signingIn;
+  // The default account is offered one only for a sign-in that was rejected
+  const rejected = a.status === 'needsAuth' && (a.connected || !!a.note);
+  const signIn = isOn && (a.id === 'default' ? rejected : !a.connected || a.status === 'needsAuth') && !signingIn;
   let h = '<div class="acct' + (isOn ? '' : ' off') + '">'
     + '<div class="acct-line"><span class="acct-name">' + glyphHtml({ id:'codex', label:a.name }) + '<span>' + esc(a.name) + '</span></span>'
     + '<span class="acct-end">'
@@ -2049,7 +2051,7 @@ function renderAccounts(){
         const isOn = claudeOn && a.enabled;
         rows.push({ on:isOn, claude:true, html:locked => claudeBlock(a, isOn, locked) });
       }
-    } else if(p.id === 'codex' && codexAccounts.length > 1){
+    } else if(p.id === 'codex' && (codexAccounts.length > 1 || codexAccounts.some(a => !a.enabled || (a.status === 'needsAuth' && a.connected)))){
       for(const a of codexAccounts){
         const isOn = onIds.indexOf('codex') >= 0 && a.enabled;
         rows.push({ on:isOn, codex:true, html:locked => codexBlock(a, isOn, locked) });

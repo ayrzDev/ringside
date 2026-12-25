@@ -145,7 +145,8 @@ const NOTCH_ORDER: [&str; 12] = ["codex", "glm", "deepseek", "opencode", "comman
 #[derive(Serialize)]
 pub struct Item { pub(crate) id: String, pub(crate) name: String, pub(crate) provider: String, pub(crate) headline_id: Option<String>, pub(crate) work_state: String, pub(crate) snapshot: UsageSnapshot }
 
-#[tauri::command]
+// Off the UI thread: it reads files
+#[tauri::command(async)]
 pub fn get_taskbar_items(app: AppHandle) -> Vec<Item> {
     let st = app.state::<AppState>();
     let cfg = st.cfg.lock().unwrap().clone();

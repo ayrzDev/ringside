@@ -18,8 +18,11 @@ pub struct Profile {
     pub organization: Option<String>,
 }
 
-fn valid_id(id: &str) -> bool {
-    !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+/// The `<name>` of `~/.claude-<name>` or `~/.codex-<name>`: any folder name, as on the Mac, save
+/// what Windows forbids in one and would have to be escaped on the way to a page.
+pub(crate) fn valid_id(id: &str) -> bool {
+    !matches!(id, "" | "." | "..") && id.chars().count() <= 64
+        && !id.chars().any(|c| c.is_control() || matches!(c, '/' | '\\' | '"' | '<' | '>'))
 }
 
 fn directory(home: &Path, id: &str) -> Option<PathBuf> {
@@ -126,8 +129,8 @@ pub fn profiles_at(home: &Path, cfg: &Config) -> Vec<Profile> {
     let mut ids = vec!["default".to_string()];
     if let Ok(entries) = std::fs::read_dir(home) {
         let mut found: Vec<String> = entries.flatten().filter_map(|e| {
-            let name = e.file_name().to_string_lossy().to_string();
-            let id = name.strip_prefix(".claude-")?;
+            let name = e.file_name();
+            let id = name.to_str()?.strip_prefix(".claude-")?;
             if id == "default" || !valid_id(id) || !e.path().is_dir() || !has_credential(&e.path()) { return None; }
             Some(id.to_string())
         }).collect();
@@ -167,7 +170,8 @@ pub struct AccountView {
     pub(crate) note: String,
 }
 
-#[tauri::command]
+// Off the UI thread: it reads files
+#[tauri::command(async)]
 pub fn get_claude_accounts(app: AppHandle) -> Vec<AccountView> {
     let st = app.state::<AppState>();
     let profiles = profiles(&st.cfg.lock().unwrap());
@@ -196,7 +200,7 @@ pub fn get_claude_accounts(app: AppHandle) -> Vec<AccountView> {
 /// gives it a name.
 fn next_id(home: &Path, cfg: &Config) -> String {
     (2u32..).map(|n| n.to_string())
-        .find(|id| !cfg.claude_profiles.iter().any(|p| &p.id == id) && directory(home, id).is_some_and(|dir| !dir.exists()))
+        .find(|id| !cfg.claude_profiles.iter().any(|p| &p.id == id) && directory(home, id).is_some_and(|dir| dir.symlink_metadata().is_err()))
         .unwrap_or_default()
 }
 

@@ -46,7 +46,7 @@ fn profile_from_path(path: &Path, home: &Path) -> Option<String> {
     let config = config.to_str()?;
     if config == ".claude" { return Some("default".into()); }
     let id = config.strip_prefix(".claude-")?;
-    if id == "default" || id.is_empty() || id.len() > 64 || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+    if id == "default" || !crate::claude_accounts::valid_id(id) {
         return None;
     }
     Some(id.to_string())

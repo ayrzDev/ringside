@@ -98,3 +98,90 @@ test('accounts that do not fit are counted, never dropped silently', () => {
     assert.equal(html.includes(`+${8 - listed} more`), listed < 8);
   }
 });
+
+test('a provider is one ring only with two or more cells and grouping on', () => {
+  const context = vm.createContext({});
+  vm.runInContext(between(notch, "// Rust's ranking of each provider", 'function loadGroups') + ';var setRings = r => { rings = r; };', context);
+  const cells = n => Array.from({ length: n }, (_, i) => ({ id: i ? 'codex@' + i : 'codex', base: 'codex', glyph: 'Cx' }));
+  const best = { status: 'ok', note: '', fetched_at: 1, windows: [], backoff_until: 0 };
+  context.setRings({ grouped: true, groups: [{ provider: 'codex', accounts: [best], available: 1, total: 1 }] });
+  for (const n of [0, 1]) assert.equal(context.groupedCells('codex', cells(n)).length, n);
+  for (const n of [2, 8]) {
+    const out = context.groupedCells('codex', cells(n));
+    assert.deepEqual([out.length, out[0].id, out[0].name], [1, 'group:codex', 'Codex']);
+  }
+  assert.equal(context.groupedCells('claude', cells(2)).length, 2, 'no group for this provider');
+  context.setRings({ grouped: false, groups: [{ provider: 'codex', accounts: [best] }] });
+  assert.equal(context.groupedCells('codex', cells(2)).length, 2);
+});
+
+test('the card takes the fullest layout that fits, and the smallest when none does', () => {
+  const draw = fits => {
+    const tried = [];
+    const c = { set innerHTML(v) { tried.push(v); }, get scrollHeight() { return fits(tried.length) ? 10 : 999; } };
+    const context = vm.createContext({
+      cardRoom: () => 100, placeCard: () => {}, groupCardHtml: (p, ...layout) => layout.join(),
+      SESSION_ROWS: 5,
+    });
+    vm.runInContext(between(notch, 'function groupLayouts', '// GROUP_CARD_END') + between(notch, 'function renderGroupCard', '// The card follows'), context);
+    context.renderGroupCard(c, { group: { accounts: Array(3) } });
+    return tried;
+  };
+  assert.deepEqual(draw(() => true), ['3,false,5']);
+  assert.deepEqual(draw(n => n === 2), ['3,false,5', '3,true,5']);
+  assert.equal(draw(() => false).at(-1), '1,true,1');
+});
+
+test('hostile names stay text in every place a card puts them', () => {
+  const p = page();
+  const nasty = `"><script>x()</script>&amp;'`;
+  p.activity.push({ provider: 'codex', state: 'busy', since: 1, name: nasty });
+  const g = cell([account(nasty, { spent_until: Date.now() + 60000 }), account('b', { same_as: nasty, rows: [] }),
+    account('c', { rows: [], note: nasty })]);
+  const html = p.groupCardHtml(g, 3, false, 5);
+  assert.doesNotMatch(html, /<script/);
+  assert.equal(html.split('&lt;script&gt;').length - 1, 4, 'name, duplicate line, note and session');
+  assert.match(html, /&amp;amp;/);
+});
+
+test('the Turkish card puts the percent sign first and speaks Turkish throughout', () => {
+  const p = page('tr');
+  const html = p.groupCardHtml(cell([account('a', { rows: [row('primary', 0.42), row('secondary', 0.1)] }),
+    account('b', { same_as: 'a', rows: [] }), account('c', { signed_out: true })]), 2, false, 5);
+  for (const text of ['1/2 hesap müsait', '5 sa', 'Hafta', '%42', '%10', 'a ile aynı hesap', '+1 hesap daha']) assert.ok(html.includes(text), text);
+  assert.doesNotMatch(html.replace(/<[^>]*>/g, ' '), /42%|available|Week|more/);
+  assert.match(p.accountBlock(account('c', { signed_out: true }), false), /Çıkış yapılmış/);
+});
+
+// The only ChatGPT account left can be one that was switched off while there were two of them (the
+// other folder since deleted). Its row is then the provider's own, whose switch never turns the
+// account back on, so Codex cannot be brought back from Settings.
+test('a lone ChatGPT account that was switched off can be switched back on', () => {
+  const panes = {};
+  const calls = [];
+  const context = vm.createContext({
+    providerList: () => [{ id: 'codex' }, { id: 'cursor' }],
+    notchOn: () => context.slots.map(provider => ({ provider })),
+    slots: ['codex', 'cursor'], claudeAccounts: [], codexAccounts: [{ id: 'default', enabled: false, name: 'Codex' }],
+    claudeBlock: () => '', addClaudeBlock: () => '', addCodexBlock: () => '',
+    codexBlock: a => `<i data-codex="${a.id}"></i>`, accountBlock: p => `<i data-np="${p.id}"></i>`,
+    document: { getElementById: id => (panes[id] ||= { innerHTML: '' }) },
+    ui: a => a, esc: String, ONE_STAYS: '', toast: () => {},
+    saveNotch: on => { context.slots = on.map(s => s.provider); },
+    setCodexEnabled: (id, enabled) => { calls.push([id, enabled]); return Promise.resolve(); },
+  });
+  const source = between(settings, 'function toggleCodex', '\nfunction renderAccounts')
+    + between(settings, 'function renderAccounts', "  const locked = connected") + '  panes(connected, off);\n}\n'
+    + between(settings, 'function toggleNotch', 'const accountsPane');
+  let rows = [];
+  context.panes = (on, off) => { rows = [...on, ...off]; };
+  vm.runInContext(source, context);
+  // Off and on again, by whatever control the Codex row offers
+  for (let click = 0; click < 2; click++) {
+    context.renderAccounts();
+    const html = rows.map(r => r.html(false)).join('');
+    if (html.includes('data-codex="default"')) context.toggleCodex('default');
+    else context.toggleNotch('codex');
+  }
+  assert.ok(calls.some(([id, enabled]) => id === 'default' && enabled), 'the account was never switched back on');
+});

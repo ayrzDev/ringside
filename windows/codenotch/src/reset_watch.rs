@@ -18,6 +18,8 @@ const COOLDOWN_MS: u64 = 15 * 60 * 1000;
 #[derive(Clone, Debug)]
 pub struct ResetEvent {
     pub provider: String,
+    /// Which account renewed, where the provider has several
+    pub account: Option<String>,
     /// The window's own published name ("5h limit", "Weekly limit", "Included usage", …), untranslated —
     /// `traymenu::label` carries the same English keys the rest of the app already translates from.
     pub window_label: String,
@@ -115,6 +117,7 @@ impl ResetWatcher {
             if reset {
                 alerts.push(ResetEvent {
                     provider: provider.to_string(),
+                    account: None,
                     window_label: window.label.clone(),
                     used_fraction: window.used,
                     next_reset_at: window.resets_at,
@@ -141,6 +144,7 @@ impl ResetWatcher {
 pub fn start(app: tauri::AppHandle) {
     std::thread::spawn(move || {
         let mut watchers: HashMap<String, ResetWatcher> = HashMap::new();
+        let mut told: HashMap<(String, String), u64> = HashMap::new();
         loop {
             let now = crate::now_ms();
             // Alerts only for the providers switched on in Settings, the ones the notch and the
@@ -149,19 +153,39 @@ pub fn start(app: tauri::AppHandle) {
             let shown = crate::tray::shown(&app);
             for &id in crate::TRAY_PROVIDER_IDS.iter() {
                 let snap = crate::snapshot_of(&app, id);
-                let events: Vec<ResetEvent> = per_account(id, snap).into_iter()
-                    .flat_map(|(key, snap)| watchers.entry(key).or_default().observe(id, &snap, now))
+                let events: Vec<(String, ResetEvent)> = per_account(id, snap).into_iter()
+                    .flat_map(|(key, snap)| watchers.entry(key.clone()).or_default().observe(id, &snap, now)
+                        .into_iter().map(move |event| (key.clone(), event)))
                     .collect();
-                if !shown.contains(&id) {
+                if !shown.contains(&id) || events.is_empty() {
                     continue;
                 }
-                for event in events {
+                let group = crate::grouping::groups(&app).into_iter().find(|g| g.provider == id);
+                for (key, mut event) in events {
+                    let cell = key.strip_suffix("@default").unwrap_or(&key);
+                    if let Some(a) = group.as_ref().and_then(|g| g.accounts.iter().find(|a| a.member.id == cell)) {
+                        let identity = a.member.identity.clone().unwrap_or_else(|| key.clone());
+                        if !first_word(&mut told, identity, &event.window_label, now) {
+                            continue;
+                        }
+                        event.account = Some(a.same_as.clone().unwrap_or_else(|| a.label.clone()));
+                    }
                     crate::reset_alert::enqueue(&app, event);
                 }
             }
             std::thread::sleep(std::time::Duration::from_secs(5));
         }
     });
+}
+
+/// Two folders signed in to one account both see it renew: one card for the account.
+fn first_word(told: &mut HashMap<(String, String), u64>, identity: String, window: &str, now: u64) -> bool {
+    let key = (identity, window.to_string());
+    if told.get(&key).is_some_and(|at| now.saturating_sub(*at) < COOLDOWN_MS) {
+        return false;
+    }
+    told.insert(key, now);
+    true
 }
 
 /// One snapshot per account where a provider holds several, each watched on its own: in the
@@ -177,6 +201,16 @@ fn per_account(id: &str, snap: UsageSnapshot) -> Vec<(String, UsageSnapshot)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_account_in_two_folders_is_announced_once() {
+        let mut told = HashMap::new();
+        assert!(first_word(&mut told, "one".into(), "5h limit", NOW));
+        assert!(!first_word(&mut told, "one".into(), "5h limit", NOW + 5_000));
+        assert!(first_word(&mut told, "one".into(), "Weekly limit", NOW));
+        assert!(first_word(&mut told, "two".into(), "5h limit", NOW));
+        assert!(first_word(&mut told, "one".into(), "5h limit", NOW + COOLDOWN_MS));
+    }
 
     const NOW: u64 = 1_800_000_000_000;
 

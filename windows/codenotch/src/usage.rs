@@ -269,6 +269,12 @@ pub struct ClaudeAccountUsage {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan: Option<String>,
     pub windows: Vec<LimitWindow>,
+    /// Codex: a hash of whose sign-in these figures and this deadline belong to, never the address
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity: Option<String>,
+    /// Codex: session logs older than this were written under another sign-in
+    #[serde(default)]
+    pub identity_since: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -282,6 +288,11 @@ pub struct UsageSnapshot {
     pub note: String,
     #[serde(default)]
     pub backoff_until: u64,
+    /// As in `ClaudeAccountUsage`, for a lone Codex account
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity: Option<String>,
+    #[serde(default)]
+    pub identity_since: u64,
 }
 
 fn store_path() -> std::path::PathBuf {
@@ -866,6 +877,7 @@ fn aggregate(order: &[Profile], accounts: &HashMap<String, Account>) -> UsageSna
                 if let Some(slug) = &p.slug { w.id = w.id.strip_suffix(&format!("@{slug}")).unwrap_or(&w.id).to_string(); }
                 w.group = None; w
             }).collect(),
+            ..Default::default()
         });
 
         snap.fetched_at = snap.fetched_at.max(a.fetched_at);

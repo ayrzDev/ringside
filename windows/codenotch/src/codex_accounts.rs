@@ -2,7 +2,7 @@
 //! `CodexProfile.discover`. Each keeps its sign-in and its sessions in its own folder, and the
 //! sign-in stays Codex's: this reads who it is, and `codex login` is what writes it.
 
-use crate::claude_accounts::AccountView;
+use crate::claude_accounts::{valid_id, AccountView};
 use crate::claude_auth::AuthState;
 use crate::config::{CodexProfileConfig, Config};
 use crate::AppState;
@@ -35,10 +35,6 @@ impl Profile {
 
 pub fn cell_id(id: &str) -> String {
     if id == "default" { "codex".into() } else { format!("codex@{id}") }
-}
-
-fn valid_id(id: &str) -> bool {
-    !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
 
 fn directory(home: &Path, id: &str) -> Option<PathBuf> {
@@ -100,12 +96,16 @@ fn signed_in(dir: &Path) -> SignedIn {
     account
 }
 
+/// Who is signed in to `dir`; a stat unless `auth.json` has changed since it was last read.
+pub(crate) fn identity_in(dir: &Path) -> Option<String> {
+    signed_in(dir).identity
+}
+
 /// The default account first, then the others by folder name. A folder added in Settings stays
 /// listed after signing out of it; one deleted from disk does not.
 pub fn profiles_at(home: &Path, cfg: &Config) -> Vec<Profile> {
     let mut extras: Vec<String> = std::fs::read_dir(home).into_iter().flatten().flatten().filter_map(|e| {
-        let name = e.file_name().to_string_lossy().to_string();
-        let id = name.strip_prefix(".codex-")?.to_string();
+        let id = e.file_name().to_str()?.strip_prefix(".codex-")?.to_string();
         let added = cfg.codex_profiles.iter().any(|p| p.id == id);
         (id != "default" && valid_id(&id) && e.path().is_dir() && (added || is_profile_dir(&e.path()))).then_some(id)
     }).collect();
@@ -149,17 +149,24 @@ pub fn child_home(home: &Path, profile_dir: &Path, is_default: bool, inherited: 
 
 // ---------------- Settings ----------------
 
-#[tauri::command]
+// Off the UI thread: it reads files
+#[tauri::command(async)]
 pub fn get_codex_accounts(app: AppHandle) -> Vec<AccountView> {
     let st = app.state::<AppState>();
     let cfg = st.cfg.lock().unwrap().clone();
     let profiles = profiles(&cfg);
     let usage = st.codex.lock().unwrap().clone();
-    let mut views: Vec<AccountView> = profiles.into_iter().map(|p| {
-        let (status, note, fetched_at, backoff_until) = match usage.accounts.iter().find(|s| s.id == p.id) {
+    let mut views: Vec<AccountView> = profiles.into_iter().map(|mut p| {
+        let recorded = usage.accounts.iter().find(|s| s.id == p.id).map(|s| &s.identity)
+            .or((p.is_default() && usage.accounts.is_empty()).then_some(&usage.identity));
+        if recorded.is_some_and(|r| r.as_deref() == Some(crate::codex::ELSEWHERE)) {
+            p.address = None;
+        }
+        let theirs = recorded.is_none_or(|r| crate::codex::same_sign_in(r.as_deref(), p.identity.as_deref()));
+        let (status, note, fetched_at, backoff_until) = match usage.accounts.iter().find(|s| s.id == p.id).filter(|_| theirs) {
             Some(s) => (s.status.clone(), s.note.clone(), s.fetched_at, s.backoff_until),
             // A lone default account publishes no account list: the reading is its own.
-            None if p.is_default() && usage.accounts.is_empty() && p.enabled =>
+            None if theirs && p.is_default() && usage.accounts.is_empty() && p.enabled =>
                 (usage.status.clone(), usage.note.clone(), usage.fetched_at, usage.backoff_until),
             None => (String::new(), String::new(), 0, 0),
         };
@@ -180,7 +187,7 @@ pub fn get_codex_accounts(app: AppHandle) -> Vec<AccountView> {
 /// A new account's folder, numbered from 2.
 fn next_id(home: &Path, cfg: &Config) -> String {
     (2u32..).map(|n| n.to_string())
-        .find(|id| !cfg.codex_profiles.iter().any(|p| &p.id == id) && directory(home, id).is_some_and(|dir| !dir.exists()))
+        .find(|id| !cfg.codex_profiles.iter().any(|p| &p.id == id) && directory(home, id).is_some_and(|dir| dir.symlink_metadata().is_err()))
         .unwrap_or_default()
 }
 
@@ -241,11 +248,11 @@ pub fn set_codex_account_enabled(app: AppHandle, id: String, enabled: bool) -> R
     Ok(())
 }
 
-/// Signs an added account in again. The default one is Codex's own to sign in.
+/// Signs an account in again.
 #[tauri::command]
 pub fn connect_codex_account(app: AppHandle, id: String) -> Result<(), String> {
     let cfg = app.state::<AppState>().cfg.lock().unwrap().clone();
-    let p = profiles(&cfg).into_iter().find(|p| p.id == id && !p.is_default()).ok_or("Unknown ChatGPT account")?;
+    let p = profiles(&cfg).into_iter().find(|p| p.id == id).ok_or("Unknown ChatGPT account")?;
     let handle = app.clone();
     start_login(&p.dir, &p.id, LOGIN_TIMEOUT, move || changed(&handle))
 }
@@ -274,10 +281,10 @@ fn auth_state() -> AuthState {
 // Nothing is interpolated: the CLI and the folder arrive through the environment. A named account
 // keeps its sign-in in a file, or Codex may put it in a store the folder has no part in.
 #[cfg(windows)]
-const LOGIN_SCRIPT: &str = "$Host.UI.RawUI.WindowTitle = 'Ringside - ChatGPT sign-in'; Write-Host 'Complete sign-in in your browser.'; & $env:CODENOTCH_CODEX_CLI -c cli_auth_credentials_store=file login; $loginResult = $LASTEXITCODE; if ($loginResult -eq 0) { Write-Host 'Sign-in complete. Ringside will refresh automatically.'; Start-Sleep -Seconds 2 } else { Write-Host 'Sign-in failed or cancelled. Retry from Ringside.'; Start-Sleep -Seconds 8 }; exit $loginResult";
+const LOGIN_SCRIPT: &str = "$Host.UI.RawUI.WindowTitle = 'Ringside - ChatGPT sign-in'; Write-Host 'Complete sign-in in your browser.'; $store = @(); if ($env:CODENOTCH_CODEX_FILE_STORE) { $store = '-c', 'cli_auth_credentials_store=file' }; & $env:CODENOTCH_CODEX_CLI @store login; $loginResult = $LASTEXITCODE; if ($loginResult -eq 0) { Write-Host 'Sign-in complete. Ringside will refresh automatically.'; Start-Sleep -Seconds 2 } else { Write-Host 'Sign-in failed or cancelled. Retry from Ringside.'; Start-Sleep -Seconds 8 }; exit $loginResult";
 
 #[cfg(not(windows))]
-const LOGIN_SH: &str = "echo 'Complete sign-in in your browser.'; \"$CODENOTCH_CODEX_CLI\" -c cli_auth_credentials_store=file login; r=$?; if [ $r -eq 0 ]; then echo 'Sign-in complete. Ringside will refresh automatically.'; sleep 2; else echo 'Sign-in failed or cancelled. Retry from Ringside.'; sleep 8; fi; exit $r";
+const LOGIN_SH: &str = "echo 'Complete sign-in in your browser.'; \"$CODENOTCH_CODEX_CLI\" ${CODENOTCH_CODEX_FILE_STORE:+-c cli_auth_credentials_store=file} login; r=$?; if [ $r -eq 0 ]; then echo 'Sign-in complete. Ringside will refresh automatically.'; sleep 2; else echo 'Sign-in failed or cancelled. Retry from Ringside.'; sleep 8; fi; exit $r";
 
 fn login_command(cli: &Path, profile_dir: &Path) -> Result<Command, String> {
     #[cfg(windows)]
@@ -298,6 +305,10 @@ fn login_command(cli: &Path, profile_dir: &Path) -> Result<Command, String> {
     };
     cmd.env("CODENOTCH_CODEX_CLI", cli).env("CODEX_HOME", profile_dir)
         .current_dir(dirs::home_dir().ok_or("Home directory unavailable.")?);
+    // An added account keeps its sign-in in its folder; the default keeps Codex's own choice
+    if profile_dir.file_name().is_some_and(|name| name != ".codex") {
+        cmd.env("CODENOTCH_CODEX_FILE_STORE", "1");
+    }
     Ok(cmd)
 }
 
@@ -326,8 +337,8 @@ fn start_login(profile_dir: &Path, profile_id: &str, timeout: Duration, ended: i
             "Sign-in cancelled, failed or timed out. Try again."
         }.into();
         DEADLINE.store(0, Ordering::Release);
-        BUSY.store(false, Ordering::Release);
         ended();
+        BUSY.store(false, Ordering::Release);
     });
     Ok(())
 }
@@ -351,7 +362,7 @@ mod tests {
     #[test]
     fn profile_paths_cannot_escape_home() {
         let home = Path::new("/fixture");
-        for id in ["../secret", "/tmp/x", "work/other", "work\\other", "", ".", "a b"] { assert!(directory(home, id).is_none(), "{id}"); }
+        for id in ["../secret", "/tmp/x", "work/other", "work\\other", "", ".", "..", "a\"b", "<x>", "a\nb"] { assert!(directory(home, id).is_none(), "{id}"); }
         assert_eq!(directory(home, "work-2").unwrap(), home.join(".codex-work-2"));
     }
 
@@ -372,7 +383,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&home);
         assert_eq!(found.iter().map(|p| (p.id.as_str(), p.cell(), p.enabled)).collect::<Vec<_>>(), [
             ("default", "codex".to_string(), true), ("added", "codex@added".to_string(), true),
-            ("out", "codex@out".to_string(), true), ("work", "codex@work".to_string(), false)]);
+            ("bad name", "codex@bad name".to_string(), true), ("out", "codex@out".to_string(), true), ("work", "codex@work".to_string(), false)]);
     }
 
     #[test]
@@ -428,5 +439,100 @@ mod tests {
         assert!(cmd.get_envs().any(|(k, v)| k == "CODEX_HOME" && v == Some(profile.as_os_str())));
         assert!(cmd.get_envs().any(|(k, v)| k == "CODENOTCH_CODEX_CLI" && v == Some(cli.as_os_str())));
         assert!(cmd.get_args().all(|a| !a.to_string_lossy().contains("O'Brien") && !a.to_string_lossy().contains(".codex-2")));
+    }
+
+    #[test]
+    fn folder_names_become_account_ids_in_a_fixed_order() {
+        let home = temp_home("names");
+        let long = "a".repeat(64);
+        // Names the Mac would list and `valid_id` does not (`_`, `.`, non-ASCII) are left unasserted.
+        let folders = [".codex-", ".codexfoo", ".codex-default", ".codex-2", ".codex-10", ".codex-Work", ".codex--x"];
+        for folder in folders.iter().map(|f| f.to_string()).chain([format!(".codex-{long}")]) {
+            std::fs::create_dir_all(home.join(&folder)).unwrap();
+            std::fs::write(home.join(&folder).join("config.toml"), "").unwrap();
+        }
+        let found: Vec<String> = profiles_at(&home, &Config::default()).into_iter().map(|p| p.id).collect();
+        let _ = std::fs::remove_dir_all(&home);
+        assert_eq!(found, ["default", "-x", "10", "2", "Work", long.as_str()]);
+    }
+
+    #[test]
+    fn a_home_that_is_empty_or_missing_still_has_the_default_row() {
+        let found = profiles_at(Path::new("/codenotch-nonexistent-fixture"), &Config::default());
+        assert_eq!(found.iter().map(|p| (p.id.as_str(), p.identity.is_none())).collect::<Vec<_>>(), [("default", true)]);
+    }
+
+    #[test]
+    fn a_file_where_an_account_folder_would_be_is_not_one_even_when_settings_name_it() {
+        let home = temp_home("filefolder");
+        std::fs::write(home.join(".codex-2"), "").unwrap();
+        let mut cfg = Config::default();
+        cfg.codex_profiles.push(CodexProfileConfig { id: "2".into(), enabled: true });
+        assert_eq!(profiles_at(&home, &cfg).len(), 1);
+        assert_eq!(next_id(&home, &Config::default()), "3", "the file's name is taken");
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_broken_sign_in_file_lists_the_account_with_nobody_in_it() {
+        let home = temp_home("brokenauth");
+        let cases: [(&str, &[u8]); 6] = [("empty", b""), ("garbage", b"{not json"), ("binary", &[0xff, 0xfe, 0x00]),
+            ("apikey", br#"{"OPENAI_API_KEY":"sk-fixture","tokens":null}"#), ("array", b"[]"),
+            ("number", br#"{"tokens":{"account_id":7}}"#)];
+        for (id, bytes) in cases {
+            std::fs::create_dir_all(home.join(format!(".codex-{id}"))).unwrap();
+            std::fs::write(home.join(format!(".codex-{id}/auth.json")), bytes).unwrap();
+        }
+        std::fs::create_dir_all(home.join(".codex-folder/auth.json")).unwrap();
+        let found = profiles_at(&home, &Config::default());
+        let _ = std::fs::remove_dir_all(&home);
+        assert_eq!(found.len(), 1 + cases.len() + 1);
+        assert!(found.iter().all(|p| p.identity.is_none() && p.address.is_none() && p.plan.is_none()));
+    }
+
+    #[test]
+    fn two_folders_with_one_sign_in_carry_one_identity_and_a_new_sign_in_is_noticed() {
+        let home = temp_home("twins");
+        let auth = |account: &str| serde_json::json!({"tokens": {"account_id": account, "id_token": "not-a-jwt"}}).to_string();
+        for folder in [".codex", ".codex-copy"] {
+            std::fs::create_dir_all(home.join(folder)).unwrap();
+            std::fs::write(home.join(folder).join("auth.json"), auth("acct-1")).unwrap();
+        }
+        let found = profiles_at(&home, &Config::default());
+        assert!(found[0].identity.is_some());
+        assert_eq!(found[0].identity, found[1].identity);
+        std::fs::write(home.join(".codex-copy/auth.json"), auth("another-account-22")).unwrap();
+        let after = profiles_at(&home, &Config::default());
+        assert_ne!(after[0].identity, after[1].identity);
+        std::fs::remove_file(home.join(".codex-copy/auth.json")).unwrap();
+        std::fs::write(home.join(".codex-copy/config.toml"), "").unwrap();
+        assert_eq!(profiles_at(&home, &Config::default())[1].identity, None);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_folder_is_an_account_and_a_dangling_link_is_not() {
+        let home = temp_home("links");
+        std::fs::create_dir_all(home.join("real")).unwrap();
+        std::fs::write(home.join("real/config.toml"), "").unwrap();
+        std::os::unix::fs::symlink(home.join("real"), home.join(".codex-linked")).unwrap();
+        std::os::unix::fs::symlink(home.join("nowhere"), home.join(".codex-dangling")).unwrap();
+        let found: Vec<String> = profiles_at(&home, &Config::default()).into_iter().map(|p| p.id).collect();
+        let _ = std::fs::remove_dir_all(&home);
+        assert_eq!(found, ["default", "linked"]);
+    }
+
+    /// `exists()` follows the link and says no, so the number is offered and `create_dir` then fails
+    /// every time: no further account can be added until the link is removed by hand.
+    #[cfg(unix)]
+    #[test]
+    fn a_dangling_link_does_not_hold_up_the_next_account() {
+        let home = temp_home("dangling-next");
+        std::os::unix::fs::symlink(home.join("nowhere"), home.join(".codex-2")).unwrap();
+        let id = next_id(&home, &Config::default());
+        let made = std::fs::create_dir(directory(&home, &id).unwrap());
+        let _ = std::fs::remove_dir_all(&home);
+        assert!(made.is_ok(), "offered {id}: {made:?}");
     }
 }

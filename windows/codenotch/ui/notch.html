@@ -1700,7 +1700,7 @@ function claudeCells(){
   const accounts=[];
   for(const w of ws){
     const g=w.group||'';
-    if(!accounts.some(a=>a.g===g)) accounts.push({g:g,slug:(String(w.id).split('@')[1]||'')});
+    if(!accounts.some(a=>a.g===g)) accounts.push({g:g,slug:String(w.id).split('@').slice(1).join('@')});
   }
   // One account (or a reading with no headings yet) is the single cell it has always been
   if(accounts.length<2) return [{id:'claude',base:'claude',name:'Claude',glyph:'C',snap:usage}];
@@ -1739,10 +1739,22 @@ function groupedCells(base,cells){
     snap:{status:best.status,note:best.note,fetched_at:best.fetched_at,windows:best.windows,backoff_until:best.backoff_until}}];
 }
 function loadGroups(){
+  // One question at a time, so an older answer never lands after a newer one
+  if(groupsAsked){ groupsStale=true; return; }
+  groupsAsked=true;
   invoke('get_account_groups').then(r=>{
     if(!r||!Array.isArray(r.groups)) return;
-    rings=r; renderRing(); if(card.classList.contains('show')){ renderCard(); armWatchdog(); }
-  }).catch(()=>{});
+    rings=r; queueRender(); if(card.classList.contains('show')) armWatchdog();
+  }).catch(()=>{}).then(()=>{ groupsAsked=false; if(groupsStale){ groupsStale=false; loadGroups(); } });
+}
+var groupsAsked=false, groupsStale=false, renderQueued=false;
+// Provider events come in bursts: one draw for all that land within a frame. The timer is for a
+// window that is not painting, where no frame comes.
+function queueRender(){
+  if(renderQueued) return;
+  renderQueued=true;
+  const draw=()=>{ if(!renderQueued) return; renderQueued=false; renderRing(); if(card.classList.contains('show')) renderCard(); };
+  requestAnimationFrame(draw); setTimeout(draw,50);
 }
 function providers(){
   const list=[...groupedCells('claude',claudeCells()),...groupedCells('codex',codexCells())];
@@ -1911,7 +1923,7 @@ function renderRing(){
   // Rebuild the DOM only when the structure changes (never swap the element under the cursor)
   const want=ps.map(p=>p.id+':'+(glyphs[p.base]?glyphs[p.base].kind:'-')).join(',');
   if(pill.dataset.cells!==want){
-    pill.innerHTML=ps.map((p,i)=>`<div class="cell" data-p="${p.id}" style="--i:${i}">
+    pill.innerHTML=ps.map((p,i)=>`<div class="cell" data-p="${esc(p.id)}" style="--i:${i}">
       <div class="ringwrap"><svg class="ring" viewBox="0 0 56 56"></svg><svg class="reading" viewBox="0 0 56 56"></svg><svg class="activity" viewBox="0 0 56 56"></svg><div class="glyph ${(!glyphs[p.base]&&p.glyph.length>1)?'small':''}">${glyphHtml(p)}</div>${p.group?'<div class="acct-count"></div>':''}</div>
       <div class="pct">—</div></div>`).join('');
     pill.dataset.cells=want;
@@ -1959,7 +1971,7 @@ function renderRing(){
     }
     else pct.textContent=p.snap.windows.length?'—':'…'; // its declared window is missing: a dash, not a wait
     glyph.classList.toggle('dim', !!(h && h.used>=1));
-    wrap.classList.toggle('stale', staleOf(p.snap));
+    wrap.classList.toggle('stale', staleOf(p.snap) || (p.base==='codex' && p.snap.status==='needsAuth'));
   }
   reportHot(); // a provider appearing or leaving resizes the pill
 }
@@ -2032,12 +2044,16 @@ function renderCard(){
   let html=`<div class="c-head">${headIcon}<span class="c-title">${esc(ui().title(p.account?(p.base==='codex'?'Codex':'Claude'):p.name))}</span></div>`;
   if(p.account) html+=`<div class="c-sub c-account">${esc(p.account)}</div>`;
   if(staleOf(snap)&&snap.fetched_at) html+=`<div class="c-sub">${ui().updated(ago(snap.fetched_at))}</div>`;
+  // A rejected Codex sign-in keeps its last figures, under the line that says they are not to be used
+  const kept=p.base==='codex'&&snap.windows.length>0;
   if(snap.status==='needsAuth'){
     const who={claude:'Sign in to Claude Code to see usage.',cursor:'Sign in to Cursor to see usage.',codex:'Sign in to Codex to see usage.',grok:'Run grok login to see usage.',copilot:'Run gh auth login to see usage.',opencode:'Run opencode auth login to see usage.',commandcode:'Sign in with the Command Code app to read your usage.',gemini:'Sign in to Antigravity to see usage.',qoder:'Sign in to qodercli to see usage.'}[p.base]||'';
     html+=`<div class="c-note">${textCopy(who)}<br>${esc(textCopy(snap.note||''))}</div>`;
-  }else if(!snap.windows.length){
+  }
+  if(snap.status!=='needsAuth'&&!snap.windows.length){
     html+=`<div class="c-note">${esc(textCopy(snap.note||'Waiting for first reading…'))}</div>`;
-  }else{
+  }else if(snap.status!=='needsAuth'||kept){
+    if(kept&&snap.status==='needsAuth') html+=`<div class="c-note">${esc(textCopy('Last known usage — not current.'))}</div>`;
     // Windows that share a group (Antigravity's model families) sit in one box under its name, as on the Mac
     if(p.base==='claude' && snap.windows.some(w=>!claudeQuotaCurrent(snap,w)))
       html+=`<div class="c-note">${esc(textCopy('Last known usage — not current.'))}</div>`;
@@ -2065,7 +2081,7 @@ function renderCard(){
       </div>`;
     }
     if(group) html+=`</div>`;
-    if(snap.note) html+=`<div class="c-note">${esc(textCopy(snap.note))}</div>`;
+    if(snap.note&&snap.status!=='needsAuth') html+=`<div class="c-note">${esc(textCopy(snap.note))}</div>`;
   }
   if(offersClaudeSignIn(p)) html+=claudeAuthHtml(claudeAuth,claudeActionMessage);
   if(p.base==='claude'){ // live sessions (a full list with jump-to-session is a follow-up)
@@ -2137,7 +2153,7 @@ function accountBlock(a,brief){
   else if(!a.signed_out&&!a.same_as&&a.fetched_at&&staleOf(a)) side=`<span class="a-side">${esc(ago(a.fetched_at))}</span>`;
   if(a.spent_until){ /* one line: its name and when it opens */ }
   else if(a.same_as) body=`<div class="a-note">${esc(copy.same(a.same_as))}</div>`;
-  else if(a.signed_out) body=`<div class="a-note">${esc(copy.out)}</div>`;
+  else if(a.signed_out) body=`<div class="a-note">${esc(a.note?textCopy(a.note):copy.out)}</div>`;
   else if(!a.rows.length) body=`<div class="a-note">${esc(textCopy(a.note||'Waiting for first reading…'))}</div>`;
   else if(brief) body=`<div class="a-brief">${a.rows.map(r=>esc(spanOf(r.window)+' '+figureOf(r))).join(' · ')}</div>`;
   else body=a.rows.map(r=>{
@@ -2963,33 +2979,33 @@ invoke('get_notch_shows_remaining').then(v=>{ showRemaining=v===true; renderRing
 listen('show_usage_pace',e=>{ showPace=e.payload===true; if(card.classList.contains('show')) renderCard(); }).catch(()=>{});
 invoke('get_show_usage_pace').then(v=>{ showPace=v===true; }).catch(()=>{});
 
-listen('usage',e=>{usage=e.payload||usage;claudeActionMessage='';settle('claude');settle('group:claude');loadGroups();renderRing();if(card.classList.contains('show'))renderCard();})
+listen('usage',e=>{usage=e.payload||usage;claudeActionMessage='';settle('claude');settle('group:claude');loadGroups();queueRender();})
   .catch(e=>notice('listen(usage) failed: '+e));
-listen('state',e=>{stateSnap=e.payload||stateSnap;setUiLanguage(stateSnap.lang_resolved);renderRing();if(card.classList.contains('show'))renderCard();})
+listen('state',e=>{stateSnap=e.payload||stateSnap;setUiLanguage(stateSnap.lang_resolved);queueRender();})
   .catch(e=>notice('listen(state) failed: '+e));
 listen('notice',e=>notice(e.payload)).catch(()=>{});
-listen('codex',e=>{codexSnap=e.payload||codexSnap;settle('codex');settle('group:codex');document.querySelectorAll('#pill .cell[data-p^="codex@"]').forEach(el=>settle(el.dataset.p));loadGroups();renderRing();if(card.classList.contains('show'))renderCard();}).catch(()=>{});
-listen('cursor',e=>{cursorSnap=e.payload||cursorSnap;settle('cursor');renderRing();if(card.classList.contains('show'))renderCard();}).catch(()=>{});
+listen('codex',e=>{codexSnap=e.payload||codexSnap;settle('codex');settle('group:codex');document.querySelectorAll('#pill .cell[data-p^="codex@"]').forEach(el=>settle(el.dataset.p));loadGroups();queueRender();}).catch(()=>{});
+listen('cursor',e=>{cursorSnap=e.payload||cursorSnap;settle('cursor');queueRender();}).catch(()=>{});
 invoke('get_cursor').then(u=>{cursorSnap=u||cursorSnap;renderRing();}).catch(()=>{});
-listen('grok',e=>{grokSnap=e.payload||grokSnap;settle('grok');renderRing();if(card.classList.contains('show'))renderCard();}).catch(()=>{});
+listen('grok',e=>{grokSnap=e.payload||grokSnap;settle('grok');queueRender();}).catch(()=>{});
 invoke('get_grok').then(u=>{grokSnap=u||grokSnap;renderRing();}).catch(()=>{});
-listen('copilot',e=>{copilotSnap=e.payload||copilotSnap;settle('copilot');renderRing();if(card.classList.contains('show'))renderCard();}).catch(()=>{});
+listen('copilot',e=>{copilotSnap=e.payload||copilotSnap;settle('copilot');queueRender();}).catch(()=>{});
 invoke('get_copilot').then(u=>{copilotSnap=u||copilotSnap;renderRing();}).catch(()=>{});
 
-listen('antigravity',e=>{agSnap=e.payload||agSnap;settle('gemini');renderRing();if(card.classList.contains('show'))renderCard();}).catch(()=>{});
+listen('antigravity',e=>{agSnap=e.payload||agSnap;settle('gemini');queueRender();}).catch(()=>{});
 invoke('get_antigravity').then(u=>{agSnap=u||agSnap;renderRing();}).catch(()=>{});
-listen('glm',e=>{glmSnap=e.payload||glmSnap;renderRing();if(card.classList.contains('show'))renderCard();}).catch(()=>{});
+listen('glm',e=>{glmSnap=e.payload||glmSnap;queueRender();}).catch(()=>{});
 invoke('get_glm').then(u=>{glmSnap=u||glmSnap;renderRing();}).catch(()=>{});
-listen('deepseek',e=>{deepseekSnap=e.payload||deepseekSnap;renderRing();if(card.classList.contains('show'))renderCard();}).catch(()=>{});
+listen('deepseek',e=>{deepseekSnap=e.payload||deepseekSnap;queueRender();}).catch(()=>{});
 invoke('get_deepseek').then(u=>{deepseekSnap=u||deepseekSnap;renderRing();}).catch(()=>{});
-listen('opencode',e=>{opencodeSnap=e.payload||opencodeSnap;settle('opencode');renderRing();if(card.classList.contains('show'))renderCard();}).catch(()=>{});
+listen('opencode',e=>{opencodeSnap=e.payload||opencodeSnap;settle('opencode');queueRender();}).catch(()=>{});
 invoke('get_opencode').then(u=>{opencodeSnap=u||opencodeSnap;renderRing();}).catch(()=>{});
-listen('commandcode',e=>{commandcodeSnap=e.payload||commandcodeSnap;settle('commandcode');renderRing();if(card.classList.contains('show'))renderCard();}).catch(()=>{});
+listen('commandcode',e=>{commandcodeSnap=e.payload||commandcodeSnap;settle('commandcode');queueRender();}).catch(()=>{});
 invoke('get_commandcode').then(u=>{commandcodeSnap=u||commandcodeSnap;renderRing();}).catch(()=>{});
-listen('qoder',e=>{qoderSnap=e.payload||qoderSnap;settle('qoder');renderRing();if(card.classList.contains('show'))renderCard();}).catch(()=>{});
+listen('qoder',e=>{qoderSnap=e.payload||qoderSnap;settle('qoder');queueRender();}).catch(()=>{});
 invoke('get_qoder').then(u=>{qoderSnap=u||qoderSnap;renderRing();}).catch(()=>{});
-listen('mistral',e=>{mistralSnap=e.payload||mistralSnap;settle('mistral');renderRing();if(card.classList.contains('show'))renderCard();}).catch(()=>{});
-listen('workbuddy',e=>{workbuddySnap=e.payload||workbuddySnap;settle('workbuddy');renderRing();if(card.classList.contains('show'))renderCard();}).catch(()=>{});
+listen('mistral',e=>{mistralSnap=e.payload||mistralSnap;settle('mistral');queueRender();}).catch(()=>{});
+listen('workbuddy',e=>{workbuddySnap=e.payload||workbuddySnap;settle('workbuddy');queueRender();}).catch(()=>{});
 invoke('get_workbuddy').then(u=>{workbuddySnap=u||workbuddySnap;renderRing();}).catch(()=>{});
 invoke('get_mistral').then(u=>{mistralSnap=u||mistralSnap;renderRing();}).catch(()=>{});
 invoke('get_notch_slots').then(v=>{if(Array.isArray(v)){notchSlots=v;renderRing();}}).catch(()=>{});
@@ -3010,8 +3026,8 @@ listen('watch_limit',e=>{if(typeof e.payload==='number'){watchLimit=e.payload;re
 invoke('get_critical_limit').then(v=>{if(typeof v==='number'){criticalLimit=v;renderRing();}}).catch(()=>{});
 listen('critical_limit',e=>{if(typeof e.payload==='number'){criticalLimit=e.payload;renderRing();}}).catch(()=>{});
 listen('antigravity_prefs',e=>{if(e.payload){agPrefs=e.payload;renderRing();}}).catch(()=>{});
-listen('glyphs',e=>{glyphs=e.payload||glyphs;renderRing();if(card.classList.contains('show'))renderCard();}).catch(()=>{});
-listen('activity',e=>{activity=e.payload||activity;renderRing();if(card.classList.contains('show'))renderCard();}).catch(()=>{});
+listen('glyphs',e=>{glyphs=e.payload||glyphs;queueRender();}).catch(()=>{});
+listen('activity',e=>{activity=e.payload||activity;queueRender();}).catch(()=>{});
 invoke('get_activity').then(a=>{activity=a||activity;renderRing();}).catch(()=>{});
 invoke('get_glyphs').then(g=>{glyphs=g||glyphs;renderRing();}).catch(()=>{});
 // The edge: pushed on every placement (a drag that snapped elsewhere, or Settings), and asked for once

@@ -185,7 +185,10 @@ fn show_on_main(app: &AppHandle, event: ResetEvent, token: u64) -> Result<(), St
         glyph,
         token,
         title: format!("{provider_name} {}", word_renewed(&lang)),
-        subtitle: format!("{window_label} {}", word_renewed(&lang)),
+        subtitle: match &event.account {
+            Some(account) => format!("{account} · {window_label} {}", word_renewed(&lang)),
+            None => format!("{window_label} {}", word_renewed(&lang)),
+        },
         status: format!("{} · {}", word_quota_available(&lang), traymenu::percent(&traymenu::pct(event.used_fraction), &lang)),
         next: event
             .next_reset_at
@@ -382,6 +385,7 @@ pub fn preview_reset_alert(app: AppHandle) -> Result<(), String> {
         // Claude, as the Mac's preview (`previewUsageResetAlert`)
         ResetEvent {
             provider: "claude".into(),
+            account: None,
             window_label: "5h limit".into(),
             used_fraction: 0.0,
             next_reset_at: Some(now + 300 * 60_000),

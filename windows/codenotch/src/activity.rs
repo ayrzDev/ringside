@@ -462,15 +462,27 @@ fn needs_query(asked: &[u32], running: &[u32]) -> bool {
     !running.is_empty() && asked != running
 }
 
+/// Also asked again a minute after a miss: the process may have been too young to tell apart.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn may_ask(asked: &[u32], running: &[u32], since_asked_ms: u64) -> bool {
+    needs_query(asked, running) || (!running.is_empty() && since_asked_ms >= 60_000)
+}
+
+/// Two samples closer than this say more about the scheduler than about the network.
+fn sample_due(previous_at: u64, now: u64) -> bool {
+    now < previous_at || now - previous_at >= 900
+}
+
 #[cfg_attr(not(windows), allow(dead_code))]
 struct NetProcess {
+    asked_at: u64,
     /// 0 while unknown
     pid: u32,
     asked: Vec<u32>,
     looked_at: u64,
 }
 
-static CLAUDE_NET: std::sync::Mutex<NetProcess> = std::sync::Mutex::new(NetProcess { pid: 0, asked: Vec::new(), looked_at: 0 });
+static CLAUDE_NET: std::sync::Mutex<NetProcess> = std::sync::Mutex::new(NetProcess { pid: 0, asked: Vec::new(), asked_at: 0, looked_at: 0 });
 
 fn claude_net_known() -> bool {
     CLAUDE_NET.lock().unwrap().pid != 0
@@ -506,10 +518,11 @@ fn claude_net_pid() -> Option<u32> {
     net.looked_at = now;
     let mut running: Vec<u32> = crate::focus::proc_maps().name.into_iter().filter(|(_, n)| n == "claude.exe").map(|(pid, _)| pid).collect();
     running.sort_unstable();
-    if !needs_query(&net.asked, &running) {
+    if !may_ask(&net.asked, &running, now.saturating_sub(net.asked_at)) {
         return None;
     }
     net.asked = running;
+    net.asked_at = now;
     let mut cmd = std::process::Command::new("powershell");
     cmd.args([
         "-NoProfile",
@@ -548,6 +561,9 @@ fn claude_activity() -> Vec<Activity> {
     let now = now_ms();
     let Some((other, read)) = claude_io_bytes() else { return vec![] };
     let mut guard = CLAUDE_IO.lock().unwrap();
+    if guard.as_ref().is_some_and(|prev| !sample_due(prev.at, now)) {
+        return claude_busy(now);
+    }
     let (rate_other, rate_read) = match guard.as_ref() {
         Some(prev) if now > prev.at && other >= prev.other && read >= prev.read => {
             let dt = (now - prev.at) as f64 / 1000.0;
@@ -569,6 +585,11 @@ fn claude_activity() -> Vec<Activity> {
     } else {
         CLAUDE_HITS.store(0, std::sync::atomic::Ordering::Relaxed);
     }
+    claude_busy(now)
+}
+
+/// Working if the threshold was passed within the hold.
+fn claude_busy(now: u64) -> Vec<Activity> {
     let last = CLAUDE_LAST_ACTIVE.load(std::sync::atomic::Ordering::Relaxed);
     if last > 0 && now.saturating_sub(last) <= CLAUDE_HOLD_MS {
         vec![Activity { provider: "claude".into(), account: String::new(), state: "busy".into(), name: "Claude".into(), detail: "Streaming (network)".into(), since: last }]
@@ -829,11 +850,32 @@ mod tests {
     }
 
     #[test]
+    fn the_quick_pace_ends_at_the_stated_edges() {
+        let now = 1_000_000;
+        assert!(!busy(false, now, now - 30_000));
+        assert!(busy(false, now, now - 29_999));
+        assert!(busy(false, now, now + 5_000), "a clock set back does not underflow");
+        assert!(full_read_due(false, Duration::from_millis(9_500)));
+        assert!(!full_read_due(false, Duration::from_millis(9_499)));
+    }
+
+    #[test]
     fn command_lines_are_asked_for_only_when_the_claude_processes_change() {
         assert!(!needs_query(&[], &[]));
         assert!(needs_query(&[], &[4, 8]));
         assert!(!needs_query(&[4, 8], &[4, 8]));
         assert!(needs_query(&[4, 8], &[4, 9]));
+    }
+
+    #[test]
+    fn a_missed_network_process_is_asked_for_again_after_a_minute() {
+        assert!(!may_ask(&[4], &[4], 59_999));
+        assert!(may_ask(&[4], &[4], 60_000));
+        assert!(may_ask(&[4], &[5], 0));
+        assert!(!may_ask(&[], &[], 600_000));
+        assert!(!sample_due(1_000, 1_500));
+        assert!(sample_due(1_000, 2_000));
+        assert!(sample_due(5_000, 1_000), "a clock set back");
     }
 
     #[test]

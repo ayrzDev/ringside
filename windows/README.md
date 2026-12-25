@@ -30,9 +30,14 @@ account creates the next `~/.codex-<n>` folder and runs `codex login` in a visib
 with `CODEX_HOME` set to it; you sign in yourself. Each account is read from its own folder
 only (`auth.json`, session files and the `codex app-server` child), with its own cache and
 retry deadline, and an added account keeps its sign-in in that folder rather than the system
-keyring. An exported `CODEX_HOME` still moves the default account when it names a folder that
-is not one of `~/.codex` or `~/.codex-*`; otherwise the default account is `~/.codex`. Two
-folders signed in to one ChatGPT account are shown once, and the other says whose it is.
+keyring. For the default account's `codex app-server` read, an exported `CODEX_HOME` is left in
+place when it names an existing folder that is not `~/.codex` or `~/.codex-*`; a reading taken
+from there is shown under no address. Its `auth.json` and session files are always `~/.codex`'s.
+Two folders signed in to one ChatGPT account are shown once, and the other says whose it is.
+Figures and retry deadlines are tied to a hash of the sign-in (never the address), so signing a
+folder in to another account drops the old account's, and older session logs with them. A
+rejected sign-in reads as signed out. A folder's name may be anything Windows allows
+(`~/.codex-my_work`).
 
 ## One ring per provider
 

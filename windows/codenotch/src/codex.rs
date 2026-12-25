@@ -64,6 +64,53 @@ struct Held {
     /// a fallback for managed sign-ins `auth.json` cannot describe, not something worth paying for on
     /// every poll, so a failed attempt stands the path down for half an hour.
     native_retry_after: u64,
+    /// Whose sign-in the deadlines are for, and since when it has been in the folder.
+    identity: Option<String>,
+    since: u64,
+}
+
+/// The mark of a reading the native client took from a `CODEX_HOME` of the user's own: it is not
+/// known to be anyone in `~/.codex`, so it goes under no address.
+pub(crate) const ELSEWHERE: &str = "elsewhere";
+
+/// Whether figures recorded under `recorded` can be shown as the account now signed in.
+pub(crate) fn same_sign_in(recorded: Option<&str>, present: Option<&str>) -> bool {
+    recorded == Some(ELSEWHERE) || recorded == present
+}
+
+/// Another sign-in in the folder: the old one's deadlines are not this one's. Logs from before the
+/// sign-in file was written may be someone else's.
+fn follow_sign_in(held: &mut Held, account: &Profile) {
+    if held.identity == account.identity {
+        return;
+    }
+    if held.identity.is_some() {
+        held.backoff_until = 0;
+        held.native_retry_after = 0;
+    }
+    held.since = account.identity.as_ref()
+        .and_then(|_| std::fs::metadata(account.dir.join("auth.json")).ok()?.modified().ok())
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map_or_else(now_ms, |d| d.as_millis() as u64);
+    held.identity = account.identity.clone();
+}
+
+/// The lines of a session log written since `since`; all of them when no time is known.
+fn since_sign_in(text: String, since: u64) -> String {
+    if since == 0 {
+        return text;
+    }
+    text.lines()
+        .filter(|line| {
+            serde_json::from_str::<serde_json::Value>(line).ok()
+                .and_then(|v| {
+                    let at = v.get("timestamp").or_else(|| v.pointer("/payload/timestamp"))?.as_str()?;
+                    Some(chrono::DateTime::parse_from_rfc3339(at).ok()?.timestamp_millis().max(0) as u64)
+                })
+                .is_some_and(|at| at >= since)
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 pub fn request_refresh() {
@@ -90,17 +137,51 @@ pub fn load_persisted() -> UsageSnapshot {
         .ok()
         .and_then(|t| serde_json::from_str::<UsageSnapshot>(&t).ok())
         .map(|mut s| {
-            if !s.windows.is_empty() {
+            if !s.windows.is_empty() && s.status != "needsAuth" {
                 s.status = "stale".into();
             }
             for account in &mut s.accounts {
-                if !account.windows.is_empty() {
+                if !account.windows.is_empty() && account.status != "needsAuth" {
                     account.status = "stale".into();
                 }
             }
-            s
+            verified(&s, &crate::codex_accounts::active(&crate::config::load())).unwrap_or(s)
         })
         .unwrap_or_default()
+}
+
+/// The saved or published reading with the figures of anyone no longer signed in taken out; None
+/// when there is nothing to take out. Deadlines stay for `follow_sign_in` to judge.
+///
+/// A cache from before sign-ins were recorded (1.30.0) is shown only while the default account is
+/// the only one, whose ring carries no name; its figures are never put beside an address.
+fn verified(saved: &UsageSnapshot, accounts: &[Profile]) -> Option<UsageSnapshot> {
+    if accounts.is_empty() {
+        return None;
+    }
+    if saved.accounts.is_empty() {
+        let lone = accounts.len() == 1 && accounts[0].is_default();
+        let theirs = lone && (saved.identity.is_none() || same_sign_in(saved.identity.as_deref(), accounts[0].identity.as_deref()));
+        return (!theirs && !saved.windows.is_empty()).then(|| UsageSnapshot {
+            status: "none".into(), backoff_until: saved.backoff_until, identity: saved.identity.clone(),
+            identity_since: saved.identity_since, ..Default::default() });
+    }
+    let mut changed = false;
+    let reads = accounts.iter().filter_map(|p| {
+        let a = saved.accounts.iter().find(|a| a.id == p.id)?;
+        let theirs = same_sign_in(a.identity.as_deref(), p.identity.as_deref());
+        changed |= !theirs && !a.windows.is_empty();
+        let mut snap = UsageSnapshot { status: "none".into(), backoff_until: a.backoff_until,
+            identity: a.identity.clone(), identity_since: a.identity_since, ..Default::default() };
+        if theirs {
+            snap.status = a.status.clone();
+            snap.note = a.note.clone();
+            snap.fetched_at = a.fetched_at;
+            snap.windows = a.windows.clone();
+        }
+        Some((p.clone(), snap))
+    }).collect();
+    changed.then(|| aggregate(reads))
 }
 
 /// The reading as it is cached: without anyone's address.
@@ -668,12 +749,20 @@ pub(crate) fn login_cli() -> Option<PathBuf> {
     find_executable().or_else(native_codex)
 }
 
+/// `codex_accounts::child_home` with this process's own home and `CODEX_HOME`.
+fn child_home(profile_dir: &Path, is_default: bool) -> Option<PathBuf> {
+    let inherited = std::env::var_os("CODEX_HOME").filter(|v| !v.is_empty()).map(PathBuf::from);
+    match dirs::home_dir() {
+        Some(home) => crate::codex_accounts::child_home(&home, profile_dir, is_default, inherited.as_deref()),
+        None => (!is_default).then(|| profile_dir.to_path_buf()),
+    }
+}
+
 fn read_app_server(home: &Path, is_default: bool) -> Option<UsageSnapshot> {
     use std::io::{BufRead, BufReader, Write};
     use std::process::{Command, Stdio};
     let mut command = Command::new(native_codex()?);
-    let inherited = std::env::var_os("CODEX_HOME").filter(|v| !v.is_empty()).map(PathBuf::from);
-    if let Some(dir) = dirs::home_dir().and_then(|h| crate::codex_accounts::child_home(&h, home, is_default, inherited.as_deref())) {
+    if let Some(dir) = child_home(home, is_default) {
         command.env("CODEX_HOME", dir);
     }
     if !is_default {
@@ -726,6 +815,16 @@ pub fn present() -> bool {
 }
 
 fn read_once(account: &Profile, held: &mut Held) -> UsageSnapshot {
+    follow_sign_in(held, account);
+    let mut snap = read_account(account, held);
+    if snap.identity.is_none() {
+        snap.identity = account.identity.clone();
+    }
+    snap.identity_since = held.since;
+    snap
+}
+
+fn read_account(account: &Profile, held: &mut Held) -> UsageSnapshot {
     let home = account.dir.as_path();
     let mut snap = UsageSnapshot::default();
     // An added account without its sign-in file is signed out, whatever its folder still holds.
@@ -754,7 +853,8 @@ fn read_once(account: &Profile, held: &mut Held) -> UsageSnapshot {
                     let mut windows = windows_from_usage(&v);
                     if !windows.is_empty() {
                         if !windows.iter().any(|w| w.id == "secondary") {
-                            let rollout = newest_rollout_in(home).and_then(|p| tail_text(&p));
+                            let rollout = newest_rollout_in(home).and_then(|p| tail_text(&p))
+                                .map(|t| since_sign_in(t, held.since));
                             merge_missing_secondary(&mut windows, rollout.as_deref(), now);
                         }
                         let plan = v.get("plan_type").and_then(|x| x.as_str()).map(String::from).or(cred.plan);
@@ -794,16 +894,29 @@ fn read_once(account: &Profile, held: &mut Held) -> UsageSnapshot {
     // its Retry-After. The native client can handle managed sign-in that auth.json cannot.
     if snap.backoff_until <= now_ms() && held.native_retry_after <= now_ms() {
         match read_app_server(home, account.is_default()) {
-            Some(native) => return native,
+            Some(mut native) => {
+                if account.is_default() && child_home(home, true).is_none() {
+                    native.identity = Some(ELSEWHERE.into());
+                }
+                return native;
+            }
             None => held.native_retry_after = now_ms() + NATIVE_STAND_DOWN_MS,
         }
     }
+    // A rejected sign-in is signed out, whatever the logs last said. The default account keeps its
+    // figures on show, marked as not usable; an added one has none to show.
+    if needs_auth && !account.is_default() {
+        snap.status = "needsAuth".into();
+        snap.note = live_note.unwrap_or_default();
+        return snap;
+    }
     // Fallback: rollout
-    match newest_rollout_in(home).and_then(|p| tail_text(&p)).and_then(|t| snapshot_from_rollout(&t)) {
+    let logged = newest_rollout_in(home).and_then(|p| tail_text(&p)).map(|t| since_sign_in(t, held.since));
+    match logged.and_then(|t| snapshot_from_rollout(&t)) {
         Some((windows, recorded, plan)) => {
             let rec = recorded.unwrap_or(0);
             let fresh = rec > 0 && now_ms().saturating_sub(rec) <= CURRENT_FOR_MS;
-            snap.status = if fresh { "ok" } else { "stale" }.into();
+            snap.status = if needs_auth { "needsAuth" } else if fresh { "ok" } else { "stale" }.into();
             snap.windows = windows;
             snap.fetched_at = rec; // the recorded time is what counts; the UI shows Updated N ago from it
             snap.note = match plan {
@@ -811,7 +924,7 @@ fn read_once(account: &Profile, held: &mut Held) -> UsageSnapshot {
                 None => "from last Codex run".into(),
             };
             if let Some(n) = live_note {
-                snap.note = format!("{n} · {}", snap.note);
+                snap.note = if needs_auth { n } else { format!("{n} · {}", snap.note) };
             }
         }
         None => {
@@ -871,9 +984,11 @@ fn aggregate(mut reads: Vec<(Profile, UsageSnapshot)>) -> UsageSnapshot {
         if snap.backoff_until > 0 && (all.backoff_until == 0 || snap.backoff_until < all.backoff_until) {
             all.backoff_until = snap.backoff_until;
         }
+        let elsewhere = snap.identity.as_deref() == Some(ELSEWHERE);
         all.accounts.push(ClaudeAccountUsage { id: p.id, name: p.name, status: snap.status, note: snap.note,
-            fetched_at: snap.fetched_at, backoff_until: snap.backoff_until, address: p.address, plan: p.plan,
-            windows: snap.windows, ..Default::default() });
+            fetched_at: snap.fetched_at, backoff_until: snap.backoff_until,
+            address: p.address.filter(|_| !elsewhere), plan: p.plan.filter(|_| !elsewhere),
+            windows: snap.windows, identity: snap.identity, identity_since: snap.identity_since, ..Default::default() });
     }
     all.note = notes.join(" · ");
     all
@@ -881,11 +996,12 @@ fn aggregate(mut reads: Vec<(Profile, UsageSnapshot)>) -> UsageSnapshot {
 
 /// The deadlines a restart must honour, per account.
 fn held_from(saved: &UsageSnapshot) -> HashMap<String, Held> {
-    let of = |backoff_until| Held { backoff_until, ..Default::default() };
+    let of = |backoff_until, identity: &Option<String>, since| Held { backoff_until, since,
+        identity: identity.clone().filter(|i| i != ELSEWHERE), ..Default::default() };
     if saved.accounts.is_empty() {
-        return HashMap::from([("default".to_string(), of(saved.backoff_until))]);
+        return HashMap::from([("default".to_string(), of(saved.backoff_until, &saved.identity, saved.identity_since))]);
     }
-    saved.accounts.iter().map(|a| (a.id.clone(), of(a.backoff_until))).collect()
+    saved.accounts.iter().map(|a| (a.id.clone(), of(a.backoff_until, &a.identity, a.identity_since))).collect()
 }
 
 fn cap(s: &str) -> String {
@@ -903,10 +1019,12 @@ fn broadcast(app: &AppHandle, snap: UsageSnapshot) {
     let _ = app.emit("codex", &snap);
 }
 
-/// Waits, waking early for a refresh.
-fn pause(secs: u64) {
-    for _ in 0..secs {
-        if REFRESH.swap(false, std::sync::atomic::Ordering::Relaxed) {
+/// Waits, waking early for a refresh, and for another sign-in in the folder of an account just read.
+/// Looks only at those folders: walking the home folder every few seconds would cost idle time.
+fn pause(watched: &[Profile], secs: u64) {
+    let changed = || watched.iter().any(|p| crate::codex_accounts::identity_in(&p.dir) != p.identity);
+    for second in 1..=secs {
+        if REFRESH.swap(false, std::sync::atomic::Ordering::Relaxed) || (second % 5 == 0 && changed()) {
             break;
         }
         std::thread::sleep(Duration::from_secs(1));
@@ -927,9 +1045,15 @@ pub fn start(app: AppHandle) {
             if accounts.is_empty() {
                 // Codex is not installed, or every account is switched off: look again in 10 minutes
                 broadcast(&app, UsageSnapshot { status: "absent".into(), ..Default::default() });
-                pause(600);
+                pause(&[], 600);
                 continue;
             }
+            // Another sign-in's figures come down before the new one's are asked for
+            let shown = app.state::<AppState>().codex.lock().unwrap().clone();
+            if let Some(cleared) = verified(&shown, &accounts) {
+                broadcast(&app, cleared);
+            }
+            let watched = accounts.clone();
             let reads: Vec<(Profile, UsageSnapshot)> = accounts.into_iter().map(|account| {
                 let snap = read_once(&account, held.entry(account.id.clone()).or_default());
                 (account, snap)
@@ -938,7 +1062,7 @@ pub fn start(app: AppHandle) {
             let now = now_ms();
             let hold = reads.iter().map(|(_, s)| s.backoff_until.saturating_sub(now) / 1000).min().unwrap_or(0);
             broadcast(&app, aggregate(reads));
-            pause(POLL_SECS.max(hold));
+            pause(&watched, POLL_SECS.max(hold));
         }
     });
 }
@@ -1558,4 +1682,97 @@ mod tests {
         assert_eq!(groups(&ws), [None, None]);
         assert_eq!(ws[1].used, 0.75);
     }
+
+    /// No network and no child process: one account is inside its retry deadline, the other has no
+    /// token and its native client is stood down.
+    #[test]
+    fn each_account_reads_its_own_folder_and_waits_out_its_own_deadline() {
+        let root = std::env::temp_dir().join(format!("codenotch-codex-iso-{}-{}", std::process::id(), now_ms()));
+        let folder = |name: &str, percent: u32| {
+            let dir = root.join(name);
+            let day = dir.join("sessions/2026/09/12");
+            std::fs::create_dir_all(&day).unwrap();
+            std::fs::write(day.join("rollout-a.jsonl"),
+                serde_json::json!({"rate_limits":{"primary":{"used_percent":percent,"window_minutes":300}}}).to_string()).unwrap();
+            std::fs::write(dir.join("auth.json"), "{}").unwrap();
+            dir
+        };
+        let (a, b) = (folder("a", 11), folder("b", 77));
+        let until = now_ms() + 600_000;
+        let mut held_a = Held { backoff_until: until, ..Default::default() };
+        let mut held_b = Held { native_retry_after: u64::MAX, ..Default::default() };
+        let one = read_once(&account("a", &a), &mut held_a);
+        let two = read_once(&account("b", &b), &mut held_b);
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!((one.windows[0].used, one.backoff_until), (0.11, until));
+        assert_eq!((two.windows[0].used, two.backoff_until), (0.77, 0));
+        assert_eq!((held_a.backoff_until, held_b.backoff_until), (until, 0));
+    }
+
+    #[test]
+    fn the_cache_keeps_no_address_and_each_deadline_survives_a_round_trip() {
+        let dir = Path::new("/fixture");
+        let all = aggregate(vec![(account("default", dir), reading(0.1, "needsAuth", 9_000)),
+            (account("work", dir), reading(0.2, "stale", 5_000))]);
+        assert_eq!((all.status.as_str(), all.backoff_until), ("stale", 5_000), "the best status, the soonest deadline");
+        let text = serde_json::to_string(&cached(&all)).unwrap();
+        assert!(!text.contains("@example.com"), "{text}");
+        let held = held_from(&serde_json::from_str::<UsageSnapshot>(&text).unwrap());
+        assert_eq!((held["default"].backoff_until, held["work"].backoff_until), (9_000, 5_000));
+    }
+
+    #[test]
+    fn a_1_30_cache_hands_its_deadline_to_the_default_account_only() {
+        let old: UsageSnapshot = serde_json::from_value(serde_json::json!(
+            {"status":"ok","windows":[],"fetched_at":1,"note":"","backoff_until":42})).unwrap();
+        let held = held_from(&old);
+        assert_eq!(held.len(), 1);
+        assert_eq!(held["default"].backoff_until, 42);
+    }
+
+    #[test]
+    fn another_sign_in_drops_the_old_ones_deadline_and_older_logs() {
+        let dir = Path::new("/codenotch-nonexistent-fixture");
+        let mut who = account("work", dir);
+        who.identity = Some("a".into());
+        let mut held = Held { backoff_until: 9_000, ..Default::default() };
+        follow_sign_in(&mut held, &who);
+        assert_eq!(held.backoff_until, 9_000, "a cache from before sign-ins were recorded keeps its wait");
+        who.identity = Some("b".into());
+        follow_sign_in(&mut held, &who);
+        assert_eq!((held.backoff_until, held.identity.as_deref()), (0, Some("b")));
+        assert!(held.since > 0);
+        let log = [r#"{"timestamp":"2026-09-01T00:00:00Z","n":1}"#, r#"{"timestamp":"2026-09-03T00:00:00Z","n":2}"#, r#"{"n":3}"#].join("\n");
+        let day = |d: &str| chrono::DateTime::parse_from_rfc3339(d).unwrap().timestamp_millis() as u64;
+        assert_eq!(since_sign_in(log.clone(), day("2026-09-02T00:00:00Z")), r#"{"timestamp":"2026-09-03T00:00:00Z","n":2}"#);
+        assert_eq!(since_sign_in(log.clone(), 0), log);
+    }
+
+    #[test]
+    fn cached_figures_are_shown_only_under_the_sign_in_they_were_read_for() {
+        let dir = Path::new("/fixture");
+        let signed = |id: &str, who: &str| Profile { identity: Some(who.into()), ..account(id, dir) };
+        let read = |who: Option<&str>| UsageSnapshot { identity: who.map(String::from), ..reading(0.4, "stale", 900) };
+        // 1.30.0 cache: shown while the unnamed default ring is all there is
+        assert!(verified(&read(None), &[signed("default", "a")]).is_none());
+        let two = [signed("default", "a"), signed("work", "b")];
+        let cleared = verified(&read(None), &two).unwrap();
+        assert_eq!((cleared.windows.len(), cleared.backoff_until), (0, 900));
+        assert!(verified(&read(Some("a")), &[signed("default", "a")]).is_none());
+        assert_eq!(verified(&read(Some("a")), &[signed("default", "z")]).unwrap().windows.len(), 0);
+        assert!(verified(&read(Some(ELSEWHERE)), &[signed("default", "a")]).is_none());
+        let all = aggregate(vec![(two[0].clone(), read(Some("a"))), (two[1].clone(), read(Some("b")))]);
+        assert!(verified(&all, &two).is_none());
+        let after = verified(&all, &[signed("default", "a"), signed("work", "c")]).unwrap();
+        assert_eq!(after.accounts.iter().map(|a| (a.windows.len(), a.backoff_until)).collect::<Vec<_>>(), [(2, 900), (0, 900)]);
+    }
+
+    #[test]
+    fn a_native_reading_from_the_users_own_codex_home_goes_under_no_address() {
+        let dir = Path::new("/fixture");
+        let elsewhere = UsageSnapshot { identity: Some(ELSEWHERE.into()), ..reading(0.4, "ok", 0) };
+        let all = aggregate(vec![(account("default", dir), elsewhere), (account("work", dir), reading(0.2, "ok", 0))]);
+        assert_eq!(all.accounts.iter().map(|a| a.address.is_some()).collect::<Vec<_>>(), [false, true]);
+    }
+
 }

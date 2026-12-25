@@ -145,7 +145,8 @@ pub fn group(provider: &str, mut members: Vec<Member>, now: u64) -> Group {
             let label = if uses[&name] > 1 { member.name.clone() } else { name };
             let same_as = member.identity.as_ref().and_then(|identity| {
                 let earlier = first.get(identity).cloned();
-                if earlier.is_none() {
+                // A signed-out folder does not stand for the account: a signed-in twin is still counted
+                if earlier.is_none() && member.status != "needsAuth" {
                     first.insert(identity.clone(), label.clone());
                 }
                 earlier
@@ -208,8 +209,12 @@ pub fn groups(app: &AppHandle) -> Vec<Group> {
             let own = (p.id == "default" && usage.accounts.is_empty()).then(|| ClaudeAccountUsage {
                 status: usage.status.clone(), note: usage.note.clone(), fetched_at: usage.fetched_at,
                 backoff_until: usage.backoff_until, windows: usage.windows.clone(), ..Default::default() });
-            let reading = usage.accounts.iter().find(|a| a.id == p.id).or(own.as_ref());
-            member(p.cell(), p.name, p.address, p.identity, reading)
+            let own = own.map(|o| ClaudeAccountUsage { identity: usage.identity.clone(), ..o });
+            // Figures recorded under another sign-in are not this one's
+            let reading = usage.accounts.iter().find(|a| a.id == p.id).or(own.as_ref())
+                .filter(|r| crate::codex::same_sign_in(r.identity.as_deref(), p.identity.as_deref()));
+            let elsewhere = reading.is_some_and(|r| r.identity.as_deref() == Some(crate::codex::ELSEWHERE));
+            member(p.cell(), p.name, p.address.filter(|_| !elsewhere), p.identity.filter(|_| !elsewhere), reading)
         }).collect()
     };
     [("claude", claude), ("codex", codex)].into_iter()
@@ -225,7 +230,8 @@ pub struct Rings {
     pub groups: Vec<Group>,
 }
 
-#[tauri::command]
+// Off the UI thread: it reads files
+#[tauri::command(async)]
 pub fn get_account_groups(app: AppHandle) -> Rings {
     let grouped = app.state::<AppState>().cfg.lock().unwrap().one_ring_per_provider;
     Rings { grouped, groups: groups(&app) }
@@ -385,5 +391,55 @@ mod tests {
             assert_eq!(provider_of(id), "codex", "{id}");
         }
         assert_eq!(provider_of("gemini"), "gemini");
+    }
+
+    #[test]
+    fn no_accounts_and_one_account_are_counted_without_tripping() {
+        let none = codex(Vec::new());
+        assert_eq!((none.available, none.total, none.accounts.len()), (0, 0, 0));
+        let one = codex(vec![account("a", 0.1, 0.1)]);
+        assert_eq!((one.available, one.total), (1, 1));
+    }
+
+    #[test]
+    fn eight_spent_accounts_line_up_by_when_they_open() {
+        let g = codex((1..=8).rev().map(|n| with(&n.to_string(), 1.0, 0.1, n * HOUR, 24 * HOUR)).collect());
+        assert_eq!((g.available, g.total), (0, 8));
+        assert_eq!(ids(&g), ["1", "2", "3", "4", "5", "6", "7", "8"]);
+        assert!(g.accounts.iter().all(|a| a.spent_until.is_some()));
+    }
+
+    #[test]
+    fn all_signed_out_is_none_of_none_in_folder_order() {
+        let g = codex(["b", "a", "c"].iter().map(|id| status(account(id, 0.1, 0.1), "needsAuth")).collect());
+        assert_eq!((g.available, g.total), (0, 0));
+        assert_eq!(ids(&g), ["b", "a", "c"]);
+        assert!(g.accounts.iter().all(|a| a.signed_out && !a.usable && a.spent_until.is_none()));
+    }
+
+    #[test]
+    fn equal_accounts_keep_their_order_and_a_reset_due_now_has_passed() {
+        let g = codex(vec![account("z", 0.5, 0.5), account("m", 0.5, 0.5), account("a", 0.5, 0.5)]);
+        assert_eq!(ids(&g), ["z", "m", "a"]);
+        let g = codex(vec![with("a", 1.0, 0.1, 0, 24 * HOUR), with("b", 1.0, 0.1, 1, 24 * HOUR)]);
+        assert_eq!(g.accounts.iter().map(|a| (a.member.id.as_str(), a.usable)).collect::<Vec<_>>(),
+            [("a", true), ("b", false)]);
+    }
+
+    #[test]
+    fn who_is_signed_in_never_reaches_the_page() {
+        let g = codex(vec![Member { identity: Some("secret-mark".into()), ..account("a", 0.1, 0.1) }]);
+        let json = serde_json::to_string(&g).unwrap();
+        assert!(!json.contains("secret-mark") && !json.contains("identity"), "{json}");
+    }
+
+    /// The default folder's token has expired and its copy could not be read this once. The account is
+    /// not known to be signed out, yet the signed-out folder stands for it and it drops off the count.
+    #[test]
+    fn a_signed_out_folder_does_not_hide_its_twin_from_the_count() {
+        let same = |id: &str, state: &str| Member { identity: Some("one".into()), status: state.into(),
+            id: id.into(), name: id.into(), ..Default::default() };
+        let g = codex(vec![same("codex", "needsAuth"), same("codex@copy", "none")]);
+        assert_eq!(g.total, 1);
     }
 }

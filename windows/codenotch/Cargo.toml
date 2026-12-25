@@ -39,6 +39,9 @@ base64 = "0.22"
 gtk = "0.18"
 
 [target.'cfg(windows)'.dependencies]
+# The versions Tauri already builds, for the WebView2 memory level
+webview2-com = "0.38"
+windows-core = "0.61"
 windows = { version = "0.58", features = [
   "Win32_Foundation",
   "Win32_UI_Accessibility",

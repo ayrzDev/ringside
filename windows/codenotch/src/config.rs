@@ -993,4 +993,39 @@ mod tests {
         assert_eq!(migrated(r#"{"antialias_off_by_default":true,"antialias_border":"ssaa","antialias_internal":"ssaa"}"#), both("ssaa"));
         assert_eq!(migrated("{}"), both("off"));
     }
+
+    #[test]
+    fn a_1_30_config_gains_the_new_settings_and_keeps_the_rest() {
+        use super::leave_old_antialias_default;
+        let mut old = serde_json::to_value(Config::default()).unwrap();
+        let fields = old.as_object_mut().unwrap();
+        for new in ["codex_profiles", "one_ring_per_provider", "antialias_off_by_default"] {
+            assert!(fields.remove(new).is_some(), "{new}");
+        }
+        for aa in ["antialias", "antialias_border", "antialias_internal"] {
+            fields.insert(aa.into(), "ssaa".into());
+        }
+        fields.insert("port".into(), 4321.into());
+        fields.insert("notch_slots".into(), serde_json::json!([{"provider":"codex"}]));
+        let mut cfg: Config = serde_json::from_value(old).unwrap();
+        leave_old_antialias_default(&mut cfg);
+        assert!(cfg.one_ring_per_provider && cfg.codex_profiles.is_empty() && cfg.antialias_off_by_default);
+        assert_eq!((cfg.port, cfg.notch_slots.len()), (4321, 1));
+        assert_eq!((cfg.antialias_border.as_str(), cfg.antialias_internal.as_str()), ("off", "off"));
+    }
+
+    #[test]
+    fn ssaa_picked_after_the_move_survives_saving_and_loading_again() {
+        use super::leave_old_antialias_default;
+        let mut cfg: Config = serde_json::from_str(r#"{"antialias_border":"ssaa","antialias_internal":"ultra"}"#).unwrap();
+        leave_old_antialias_default(&mut cfg);
+        assert_eq!((cfg.antialias_border.as_str(), cfg.antialias_internal.as_str()), ("off", "ultra"));
+        cfg.antialias_border = "ssaa".into();
+        cfg.one_ring_per_provider = false;
+        cfg.codex_profiles.push(super::CodexProfileConfig { id: "2".into(), enabled: false });
+        let mut again: Config = serde_json::from_str(&serde_json::to_string(&cfg).unwrap()).unwrap();
+        leave_old_antialias_default(&mut again);
+        assert_eq!(again.antialias_border, "ssaa");
+        assert!(!again.one_ring_per_provider && !again.codex_profiles[0].enabled);
+    }
 }

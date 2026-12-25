@@ -828,6 +828,30 @@ static HOT: Mutex<Vec<[f64; 4]>> = Mutex::new(Vec::new());
 /// clickable whether or not the card is up.
 static EXPANDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+static FOLDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Lets WebView2 give memory back while the notch is folded or hidden with the pointer far off.
+/// Raised again from `NEAR_PX` away, before there is anything to draw.
+#[cfg(windows)]
+fn set_memory_low(w: &tauri::WebviewWindow, low: bool) {
+    let _ = w.with_webview(move |webview| {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+        };
+        use windows_core::Interface;
+        let level = if low { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL };
+        // An older WebView2 runtime lacks the interface; it then keeps its usual level
+        let _ = unsafe {
+            webview.controller().CoreWebView2()
+                .and_then(|core| core.cast::<ICoreWebView2_19>())
+                .and_then(|core| core.SetMemoryUsageTargetLevel(level))
+        };
+    });
+}
+
+#[cfg(all(not(windows), not(target_os = "linux")))]
+fn set_memory_low(_w: &tauri::WebviewWindow, _low: bool) {}
+
 #[tauri::command]
 fn set_hot(app: AppHandle, rects: Vec<[f64; 4]>, expanded: bool, probe: Option<[f64; 4]>) {
     #[cfg(target_os = "linux")]
@@ -835,6 +859,8 @@ fn set_hot(app: AppHandle, rects: Vec<[f64; 4]>, expanded: bool, probe: Option<[
     #[cfg(not(target_os = "linux"))]
     let _ = app;
     *HOT.lock().unwrap() = rects;
+    // Only a folded notch asks for its backdrop to be read
+    FOLDED.store(probe.is_some(), std::sync::atomic::Ordering::Relaxed);
     backdrop::set_probe(probe);
     EXPANDED.store(expanded, std::sync::atomic::Ordering::Relaxed);
 }
@@ -985,7 +1011,7 @@ fn cursor_in_hot(rects: &[[f64; 4]], lx: f64, ly: f64, window: Option<(f64, f64)
 const WATCHDOG_MS: u64 = 50;
 #[cfg(not(target_os = "linux"))]
 const WATCHDOG_FAR_MS: u64 = 150;
-/// Physical px around the notch window, on top of the window's own width beside the pill
+/// Logical px around the notch window, on top of the window's own width beside the pill
 #[cfg(not(target_os = "linux"))]
 const NEAR_PX: f64 = 250.0;
 /// Kept at the original 300 ms rather than falling out of the faster poll, which would make the
@@ -1026,6 +1052,18 @@ fn pointer_at(w: &tauri::WebviewWindow, hwnd: &mut Option<isize>) -> Option<(f64
     Some(((cursor.x - rect.left) as f64, (cursor.y - rect.top) as f64, (rect.right - rect.left) as f64, (rect.bottom - rect.top) as f64))
 }
 
+#[cfg(windows)]
+fn dpi_scale(hwnd: Option<isize>) -> f64 {
+    use windows::Win32::Foundation::HWND;
+    let dpi = hwnd.map_or(0, |h| unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(HWND(h as _)) });
+    if dpi == 0 { 1.0 } else { dpi as f64 / 96.0 }
+}
+
+#[cfg(all(not(windows), not(target_os = "linux")))]
+fn dpi_scale(_hwnd: Option<isize>) -> f64 {
+    1.0
+}
+
 #[cfg(all(not(windows), not(target_os = "linux")))]
 fn pointer_at(w: &tauri::WebviewWindow, _hwnd: &mut Option<isize>) -> Option<(f64, f64, f64, f64)> {
     let (pos, cur, size) = (w.outer_position().ok()?, w.app_handle().cursor_position().ok()?, w.outer_size().ok()?);
@@ -1052,17 +1090,31 @@ fn start_pointer_watchdog(app: AppHandle) {
         let mut click_through: Option<bool> = None;
         let mut hwnd: Option<isize> = None;
         let mut sleep = WATCHDOG_MS;
+        let mut memory_low = false;
         loop {
             std::thread::sleep(std::time::Duration::from_millis(sleep));
             sleep = WATCHDOG_FAR_MS;
             let Some(w) = app.get_webview_window("notch") else { continue };
-            let Some(at) = pointer_at(&w, &mut hwnd) else { continue };
+            let Some(at) = pointer_at(&w, &mut hwnd) else {
+                if !memory_low {
+                    memory_low = true;
+                    set_memory_low(&w, true);
+                }
+                continue;
+            };
             // Relative to the window's top-left, in physical pixels; the hot rectangles are physical too, so no scale conversion
             let (lx, ly, width, height) = at;
             // Released before anything that waits on the UI thread, where `set_hot` takes this lock
             let inside = cursor_in_hot(&HOT.lock().unwrap(), lx, ly, Some((width, height)));
             let expanded = EXPANDED.load(std::sync::atomic::Ordering::Relaxed);
-            sleep = watchdog_ms(expanded, inside, Some(at));
+            // The margin is in logical px: the same reach on a 200 % screen as on a 100 % one
+            let s = dpi_scale(hwnd);
+            sleep = watchdog_ms(expanded, inside, Some((lx / s, ly / s, width / s, height / s)));
+            let low = sleep == WATCHDOG_FAR_MS && FOLDED.load(std::sync::atomic::Ordering::Relaxed);
+            if low != memory_low {
+                memory_low = low;
+                set_memory_low(&w, low);
+            }
 
             if click_through != Some(!inside) {
                 set_click_through(&app, !inside);
@@ -1537,8 +1589,14 @@ pub(crate) fn ring_fraction(app: &AppHandle, provider: &str) -> Option<f64> {
     // Behind one ring the figure is the account to use next, as the notch's is.
     if let Some(best) = grouping::group_of(app, provider).and_then(|g| g.accounts.into_iter().next()) {
         snap.windows = best.member.windows;
+        snap.status = best.member.status;
+    } else if provider == "codex" && snap.accounts.first().is_some_and(|a| a.id != "default") {
+        // With the default account off, no window is under the plain id: take the first account's
+        snap.windows = snap.accounts[0].windows.clone();
+        snap.status = snap.accounts[0].status.clone();
     }
-    if snap.status == "absent" {
+    // A rejected sign-in may still hold figures; they are not ones to go by
+    if snap.status == "absent" || (provider == "codex" && snap.status == "needsAuth") {
         return None;
     }
     if provider == "gemini" {
@@ -1570,7 +1628,8 @@ struct TrayOption {
     note: String,
 }
 
-#[tauri::command]
+// Off the UI thread: it reads files
+#[tauri::command(async)]
 fn get_tray_options(app: AppHandle) -> Vec<TrayOption> {
     TRAY_PROVIDER_IDS
         .iter()
@@ -1884,7 +1943,8 @@ fn get_lang_resolved(app: AppHandle) -> String {
     resolved_lang(&c.lang)
 }
 
-#[tauri::command]
+// Off the UI thread: it reads files
+#[tauri::command(async)]
 fn get_autostart() -> bool {
     autostart::is_enabled()
 }
@@ -1931,7 +1991,8 @@ fn set_reset_notification_sound(app: AppHandle, on: bool) -> bool {
     on
 }
 
-#[tauri::command]
+// Off the UI thread: it reads files
+#[tauri::command(async)]
 fn get_hooks_installed() -> bool {
     hooks_install::is_installed()
 }
@@ -2611,6 +2672,18 @@ mod tests {
         assert_eq!(watchdog_ms(false, false, window(100.0, 1200.0)), WATCHDOG_FAR_MS);
         assert_eq!(watchdog_ms(true, false, window(-900.0, 100.0)), WATCHDOG_MS, "a card is open");
         assert_eq!(watchdog_ms(false, false, None), WATCHDOG_FAR_MS, "hidden");
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    #[test]
+    fn the_quick_watch_covers_exactly_the_margin_around_the_window() {
+        use super::{watchdog_ms, NEAR_PX, WATCHDOG_FAR_MS, WATCHDOG_MS};
+        let at = |x, y| watchdog_ms(false, false, Some((x, y, 360.0, 650.0)));
+        assert_eq!(at(-NEAR_PX, -NEAR_PX), WATCHDOG_MS);
+        assert_eq!(at(-NEAR_PX - 1.0, 0.0), WATCHDOG_FAR_MS);
+        assert_eq!(at(359.0 + NEAR_PX, 0.0), WATCHDOG_MS);
+        assert_eq!(at(360.0 + NEAR_PX, 0.0), WATCHDOG_FAR_MS);
+        assert_eq!(at(0.0, 650.0 + NEAR_PX), WATCHDOG_FAR_MS);
     }
 
     use super::{
