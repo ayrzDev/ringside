@@ -8,7 +8,7 @@ use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::io::FromRawHandle;
 use std::path::{Path, PathBuf};
 use windows::core::{PCWSTR, PWSTR};
-use windows::Win32::Foundation::{CloseHandle, GlobalFree, LocalFree, ERROR_ALREADY_EXISTS, GENERIC_WRITE, HANDLE, HGLOBAL, HLOCAL, HWND};
+use windows::Win32::Foundation::{CloseHandle, GlobalFree, LocalFree, ERROR_ALREADY_EXISTS, ERROR_CANCELLED, GENERIC_WRITE, HANDLE, HGLOBAL, HLOCAL, HWND};
 use windows::Win32::Security::Authorization::{ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW};
 use windows::Win32::Security::{GetTokenInformation, TokenUser, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER};
 use windows::Win32::Storage::FileSystem::{
@@ -142,9 +142,10 @@ unsafe fn dialog(owner: HWND, save: bool) -> windows::core::Result<Option<PathBu
         let file = wide(std::ffi::OsStr::new("Ringside.ringside"));
         dialog.SetFileName(PCWSTR(file.as_ptr()))?;
     }
-    // Cancel comes back as an error too
-    if dialog.Show(owner).is_err() {
-        return Ok(None);
+    // Cancel comes back as an error too, and it is the only one that means cancel
+    match dialog.Show(owner) {
+        Err(e) if e.code() == ERROR_CANCELLED.to_hresult() => return Ok(None),
+        shown => shown?,
     }
     let text = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
     let length = (0..).take_while(|&i| *text.0.add(i) != 0).count();
@@ -172,7 +173,15 @@ pub fn copy_concealed(owner: isize, text: &str) -> Result<(), ()> {
     const CF_UNICODETEXT: u32 = 13;
     let data: Vec<u8> = text.encode_utf16().chain(Some(0)).flat_map(u16::to_le_bytes).collect();
     unsafe {
-        OpenClipboard(HWND(owner as _)).map_err(|_| ())?;
+        // Another program may hold the clipboard for a moment
+        let mut tries = 1;
+        while OpenClipboard(HWND(owner as _)).is_err() {
+            if tries == 8 {
+                return Err(());
+            }
+            tries += 1;
+            std::thread::sleep(std::time::Duration::from_millis(40));
+        }
         let put = || -> windows::core::Result<()> {
             EmptyClipboard()?;
             let marks = ["ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"];
@@ -193,5 +202,106 @@ pub fn copy_concealed(owner: isize, text: &str) -> Result<(), ()> {
         let result = put();
         let _ = CloseClipboard();
         result.map_err(|_| ())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::Security::Authorization::{ConvertSecurityDescriptorToStringSecurityDescriptorW, GetNamedSecurityInfoW, SE_FILE_OBJECT};
+    use windows::Win32::Security::DACL_SECURITY_INFORMATION;
+    use windows::Win32::System::DataExchange::GetClipboardData;
+    use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, HMENU, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE};
+
+    /// A descriptor's access list as SDDL: `D:<flags>(<ace>)…`.
+    unsafe fn sddl(descriptor: PSECURITY_DESCRIPTOR) -> String {
+        let mut text = PWSTR::null();
+        ConvertSecurityDescriptorToStringSecurityDescriptorW(descriptor, 1, DACL_SECURITY_INFORMATION, &mut text, None).unwrap();
+        let all = text.to_string().unwrap();
+        let _ = LocalFree(HLOCAL(text.0.cast()));
+        all
+    }
+
+    fn access_list(path: &Path) -> String {
+        let name = wide_path(path);
+        unsafe {
+            let mut descriptor = PSECURITY_DESCRIPTOR::default();
+            GetNamedSecurityInfoW(PCWSTR(name.as_ptr()), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, None, None, None, None, &mut descriptor)
+                .ok().unwrap();
+            let all = sddl(descriptor);
+            let _ = LocalFree(HLOCAL(descriptor.0));
+            all
+        }
+    }
+
+    /// The current user as this computer's SDDL writes them: an alias for some accounts.
+    fn me() -> String {
+        unsafe {
+            let text = wide(std::ffi::OsStr::new(&format!("D:(A;;FA;;;{})", user_sid().unwrap())));
+            let mut descriptor = PSECURITY_DESCRIPTOR::default();
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(PCWSTR(text.as_ptr()), 1, &mut descriptor, None).unwrap();
+            let all = sddl(descriptor);
+            let _ = LocalFree(HLOCAL(descriptor.0));
+            all.trim_end_matches(')').rsplit(';').next().unwrap().to_string()
+        }
+    }
+
+    #[test]
+    fn a_sign_in_is_for_this_user_alone_and_the_export_takes_its_folders_list() {
+        let folder = std::env::temp_dir().join(format!("codenotch-transfer-acl-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir(&folder).unwrap();
+        let (export, private) = (folder.join("accounts.ringside"), folder.join("private"));
+        assert!(create_dir(&private).unwrap());
+        let sign_in = private.join(".credentials.json");
+        crate::transfer_store::write_export(b"sealed", &export).unwrap();
+        crate::transfer_store::write_file(b"secret", &sign_in, false, None).unwrap();
+
+        for path in [&private, &sign_in] {
+            let list = access_list(path);
+            let (flags, aces) = list[2..].split_once('(').unwrap();
+            assert!(flags.contains('P'), "{list}");
+            assert!(!aces.contains('(') && aces.ends_with(&format!(";{})", me())), "{list}");
+        }
+        let list = access_list(&export);
+        let (flags, aces) = list[2..].split_once('(').unwrap();
+        assert!(!flags.contains('P'), "{list}");
+        assert!(aces.split('(').all(|ace| ace.split(';').nth(1).is_some_and(|f| f.contains("ID"))), "{list}");
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn the_copied_code_is_marked_to_be_left_out_of_history_and_sync() {
+        const CF_UNICODETEXT: u32 = 13;
+        let class = wide(std::ffi::OsStr::new("STATIC"));
+        unsafe {
+            // A clipboard opened for no window takes no data
+            let window = CreateWindowExW(WINDOW_EX_STYLE(0), PCWSTR(class.as_ptr()), PCWSTR::null(), WINDOW_STYLE(0), 0, 0, 0, 0,
+                HWND_MESSAGE, HMENU::default(), None, None);
+            let Ok(window) = window else { return println!("skipped: no window here") };
+            if OpenClipboard(window).is_err() {
+                let _ = DestroyWindow(window);
+                return println!("skipped: no clipboard here");
+            }
+            let _ = CloseClipboard();
+            copy_concealed(window.0 as isize, "ABCDE-FGHJK").unwrap();
+
+            OpenClipboard(window).unwrap();
+            let read = |format: u32, length: usize| {
+                let memory = HGLOBAL(GetClipboardData(format).unwrap().0);
+                let bytes = std::slice::from_raw_parts(GlobalLock(memory).cast::<u8>(), length).to_vec();
+                let _ = GlobalUnlock(memory);
+                bytes
+            };
+            let text: Vec<u8> = "ABCDE-FGHJK\0".encode_utf16().flat_map(u16::to_le_bytes).collect();
+            assert_eq!(read(CF_UNICODETEXT, text.len()), text);
+            for mark in ["ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"] {
+                let name = wide(std::ffi::OsStr::new(mark));
+                assert_eq!(read(RegisterClipboardFormatW(PCWSTR(name.as_ptr())), 4), [0; 4], "{mark}");
+            }
+            let _ = EmptyClipboard();
+            let _ = CloseClipboard();
+            let _ = DestroyWindow(window);
+        }
     }
 }

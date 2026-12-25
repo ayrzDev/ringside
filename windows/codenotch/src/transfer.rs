@@ -66,8 +66,35 @@ pub enum Problem {
 
 // ---------------- Strict JSON ----------------
 
-/// Builds the value while refusing what a plain parse lets through: a second equal key, a number
-/// with a fraction or exponent (`-0` among them), an integer past 2^53 and nesting past 32.
+/// Numbers are judged by their spelling: a fraction, an exponent and `-0` are refused. One that is
+/// only large is allowed here, as on the Mac; `integer` holds the limit where one is expected.
+fn spelled_as_integers(bytes: &[u8]) -> bool {
+    let (mut at, mut quoted) = (0, false);
+    while let Some(&byte) = bytes.get(at) {
+        if quoted {
+            match byte {
+                b'\\' => at += 1,
+                b'"' => quoted = false,
+                _ => {}
+            }
+        } else if byte == b'"' {
+            quoted = true;
+        } else if byte == b'-' || byte.is_ascii_digit() {
+            let length = bytes[at..].iter().take_while(|&c| c.is_ascii_digit() || b"+-.eE".contains(c)).count();
+            let number = &bytes[at..at + length];
+            if number == b"-0" || number.iter().any(|c| b".eE".contains(c)) {
+                return false;
+            }
+            at += length;
+            continue;
+        }
+        at += 1;
+    }
+    true
+}
+
+/// Builds the value while refusing what a plain parse lets through: a second equal key and nesting
+/// past 32.
 struct Strict {
     depth: usize,
 }
@@ -93,14 +120,15 @@ impl<'de> Visitor<'de> for Strict {
     fn visit_bool<E>(self, v: bool) -> Result<Value, E> {
         Ok(Value::Bool(v))
     }
-    fn visit_i64<E: Error>(self, v: i64) -> Result<Value, E> {
-        if (-MAX_INTEGER..=MAX_INTEGER).contains(&v) { Ok(v.into()) } else { Err(E::custom("out of range")) }
+    fn visit_i64<E>(self, v: i64) -> Result<Value, E> {
+        Ok(v.into())
     }
-    fn visit_u64<E: Error>(self, v: u64) -> Result<Value, E> {
-        if v <= MAX_INTEGER as u64 { Ok(v.into()) } else { Err(E::custom("out of range")) }
+    fn visit_u64<E>(self, v: u64) -> Result<Value, E> {
+        Ok(v.into())
     }
-    fn visit_f64<E: Error>(self, _: f64) -> Result<Value, E> {
-        Err(E::custom("not an integer"))
+    // Only an integer too long for 64 bits gets here: `spelled_as_integers` refused the rest
+    fn visit_f64<E>(self, v: f64) -> Result<Value, E> {
+        Ok(v.into())
     }
     fn visit_str<E>(self, v: &str) -> Result<Value, E> {
         Ok(v.into())
@@ -132,7 +160,7 @@ impl<'de> Visitor<'de> for Strict {
 
 /// The top-level object of `bytes`, read the same way on every platform.
 pub fn strict_object(bytes: &[u8]) -> Option<Map<String, Value>> {
-    if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) || bytes.contains(&0) {
+    if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) || bytes.contains(&0) || !spelled_as_integers(bytes) {
         return None;
     }
     let mut de = serde_json::Deserializer::from_str(std::str::from_utf8(bytes).ok()?);
@@ -585,12 +613,15 @@ mod tests {
         assert!(strict_object(deep(32).as_bytes()).is_some());
         assert!(strict_object(deep(33).as_bytes()).is_none());
         assert!(strict_object(deep(100_000).as_bytes()).is_none());
-        for bad in [r#"{"a":-0}"#, r#"{"a":1.0}"#, r#"{"a":1e3}"#, r#"{"a":9007199254740993}"#, r#"{"a":-9007199254740993}"#,
+        for bad in [r#"{"a":-0}"#, r#"{"a":1.0}"#, r#"{"a":1e3}"#, r#"{"a":1E3}"#, r#"{"a":[-0]}"#,
                     r#"{"a":1,"a":2}"#, r#"{"a":1,}"#, r#"{"a":"\ud800"}"#, r#"{"a":"\udc00"}"#, r#"{"\ud800":1}"#, r#"[]"#, r#"{}x"#,
                     "{\"a\":\"\u{0}\"}"] {
             assert!(strict_object(bad.as_bytes()).is_none(), "{bad}");
         }
         assert!(strict_object(br#"{"a":9007199254740992,"b":-9007199254740992,"c":"\ud83d\ude00"}"#).is_some());
+        // Only where an integer is expected is its size limited
+        let large = strict_object(br#"{"a":9007199254740993,"b":-9223372036854775809,"c":184467440737095516160,"d":"1.5 -0 \" 2e3"}"#).unwrap();
+        assert_eq!((integer(large.get("a")), integer(large.get("b")), integer(large.get("c"))), (None, None, None));
         assert!(strict_object(b"{\"a\":\"\xff\"}").is_none());
     }
 

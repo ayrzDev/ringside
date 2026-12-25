@@ -58,6 +58,9 @@ final class ClaudeTokenRefresher: ObservableObject {
     private let timeout: TimeInterval
     private let interval: TimeInterval
 
+    /// False while the account is switched off: its sign-in may have moved to
+    /// another computer, and renewing it here would end it there.
+    private let isEnabled: @MainActor () -> Bool
     private let cli: URL?
     private let launcher: Launcher
     /// The token's expiry as the usage provider last read it. Cheap: it is the
@@ -81,6 +84,7 @@ final class ClaudeTokenRefresher: ObservableObject {
     init(
         expiry: @escaping @MainActor () async -> Date?,
         reload: @escaping @MainActor () async -> Date?,
+        isEnabled: @escaping @MainActor () -> Bool = { true },
         cli: URL? = ClaudeCLI.standalone(),
         margin: TimeInterval = 4 * 60,
         cooldown: TimeInterval = 10 * 60,
@@ -90,6 +94,7 @@ final class ClaudeTokenRefresher: ObservableObject {
     ) {
         self.expiry = expiry
         self.reload = reload
+        self.isEnabled = isEnabled
         self.cli = cli
         self.margin = margin
         self.cooldown = cooldown
@@ -151,7 +156,7 @@ final class ClaudeTokenRefresher: ObservableObject {
         // being set before the first `await` — set any later and a second
         // overlapping call reaches this same guard while `isRunning` is still
         // false, exactly as `expiry()` below is what it would be waiting on.
-        guard !isRunning else { return }
+        guard !isRunning, isEnabled() else { return }
         isRunning = true
         defer { isRunning = false; launchedPID = nil }
 

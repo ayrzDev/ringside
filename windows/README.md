@@ -52,8 +52,13 @@ can use the accounts, so do not send them together.
   by your Windows user only.
 - Claude Code must keep its sign-in in `.credentials.json`. Where it uses Windows Credential
   Manager, Claude accounts are not moved.
-- Close Claude Code before importing. Using one sign-in on two computers can sign one out, so
-  sign out on the old one afterwards.
+- Close Claude Code before importing.
+- Do **not** sign out on the old computer: `claude auth logout` and `codex logout` end the moved
+  sign-in too. Once the account works on the new one, stop using it on the old one and turn it off
+  in Ringside. To remove the old copy, delete `<folder>\.credentials.json` (Claude) or
+  `<folder>\auth.json` (Codex) by hand; the [format notes](../docs/account-transfer.md) cover the Mac.
+- The exported file has its folder's ordinary permissions, so it can be opened on the other
+  computer; it is protected by the code.
 - To open a named account, in PowerShell: `$env:CLAUDE_CONFIG_DIR='<folder>'; claude`, or
   `$env:CODEX_HOME='<folder>'; codex -c 'cli_auth_credentials_store="file"'`.
 

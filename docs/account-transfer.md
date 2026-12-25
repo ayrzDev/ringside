@@ -263,5 +263,24 @@ Not built or tried yet; this is what the reader and writer have to do.
   takes a `-c` value that is not valid TOML as a plain string, so it still reads
   `file`.
 
+The exported file takes the permissions its folder gives any new file: it is
+encrypted, and a list naming only the writer would keep it from being opened on
+another PC from an NTFS drive. The private list above is for imported sign-ins.
+
+## After a move
+
 Refresh tokens rotate, so one sign-in used on two computers can sign one out.
-Sign out on the old computer once the accounts have moved.
+**Do not sign out on the old computer:** `claude auth logout` and `codex logout`
+revoke the refresh token at the server, which ends the moved sign-in too. Once
+the account works on the new computer, stop using it on the old one and turn it
+off in Ringside, which then neither renews it nor asks for its usage.
+
+To remove the old copy, close Claude Code or Codex and delete it by hand, never
+with a logout command. `<folder>` is `~/.claude` / `~/.codex` (on Windows
+`%USERPROFILE%\.claude` / `.codex`), or the named one.
+
+- macOS, Claude: `security delete-generic-password -s "<service>"` with the
+  service named under macOS above, and `<folder>/.credentials.json` if present.
+- Windows, Claude: `<folder>\.credentials.json`.
+- Codex, both: `<folder>/auth.json`, and any copy of that account a `codex-auth`
+  registry keeps as `<folder>/accounts/*.auth.json`.

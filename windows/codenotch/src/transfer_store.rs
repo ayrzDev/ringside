@@ -151,12 +151,19 @@ impl Store {
         if exists(&older) { older } else { self.account_file(slug) }
     }
 
-    /// Whether Claude Code keeps the sign-in of `slug`'s folder in Credential Manager: by the
-    /// variable, or by the flag in the account file it reads.
-    fn credman(&self, slug: &str) -> bool {
-        self.credman_env || members(&self.read_account_file(slug))
-            .and_then(|m| m.get("cachedGrowthBookFeatures"))
-            .is_some_and(|f| f.get("tengu_windows_credman") == Some(&Value::Bool(true)))
+    /// Refuses `slug`'s folder where Claude Code keeps its sign-in in Credential Manager (by the
+    /// variable, or by the flag in the account file it reads), or where that file cannot say.
+    fn outside_credential_manager(&self, slug: &str) -> Result<(), Problem> {
+        if self.credman_env {
+            return Err(Problem::CredentialManager);
+        }
+        let file = self.read_account_file(slug);
+        if !exists(&file) {
+            return Ok(());
+        }
+        let flag = members(&file).ok_or(Problem::Unreadable)?.get("cachedGrowthBookFeatures")
+            .is_some_and(|f| f.get("tengu_windows_credman") == Some(&Value::Bool(true)));
+        if flag { Err(Problem::CredentialManager) } else { Ok(()) }
     }
 
     // ---------------- What is here ----------------
@@ -185,9 +192,7 @@ impl Store {
     }
 
     fn claude_export(&self, dir: &Path, slug: &str, oauth: Option<&Map<String, Value>>) -> Result<Account, Problem> {
-        if self.credman(slug) {
-            return Err(Problem::CredentialManager);
-        }
+        self.outside_credential_manager(slug)?;
         let file = CREDENTIAL_NAMES.iter().map(|n| dir.join(n)).find(|f| f.is_file()).ok_or(Problem::Unreadable)?;
         let credentials = claude_credentials(&object(&file)?, self.now_ms)?;
         let profile = oauth.and_then(allowed_account).ok_or(Problem::NotRecorded)?;
@@ -254,11 +259,8 @@ impl Store {
             let (address, problem) = match self.parse(account) {
                 Err(problem) => (None, Some(problem)),
                 Ok(parsed) => {
-                    let problem = if parsed.claude && self.credman("") {
-                        Some(Problem::CredentialManager)
-                    } else {
-                        (!seen.insert(parsed.identity)).then_some(Problem::AlreadyPresent)
-                    };
+                    let problem = parsed.claude.then(|| self.outside_credential_manager("").err()).flatten()
+                        .or_else(|| (!seen.insert(parsed.identity)).then_some(Problem::AlreadyPresent));
                     (parsed.address.map(|a| displayable(&a, MAX_ADDRESS)), problem)
                 }
             };
@@ -277,9 +279,7 @@ impl Store {
     }
 
     fn write_claude(&self, account: &Account, parsed: &Parsed) -> Result<String, Problem> {
-        if self.credman("") {
-            return Err(Problem::CredentialManager);
-        }
+        self.outside_credential_manager("")?;
         let slug = if self.claude_default_is_free() {
             String::new()
         } else {
@@ -444,9 +444,21 @@ fn make_dir(path: &Path, may_exist: bool) -> Result<bool, Problem> {
     }
 }
 
-/// Private from the first byte, then moved into place whole. Without `replace`, an existing file
-/// makes it fail.
+/// A sign-in or account file: private from the first byte, then moved into place whole. Without
+/// `replace`, an existing file makes it fail.
 pub fn write_file(data: &[u8], path: &Path, replace: bool, unchanged_from: Option<&[u8]>) -> std::io::Result<()> {
+    write_whole(os::create_file, data, path, replace, unchanged_from)
+}
+
+/// The exported file, with the permissions its folder gives any new file: it is encrypted, and a
+/// list naming only this user would keep it from being opened on another computer.
+pub fn write_export(data: &[u8], path: &Path) -> std::io::Result<()> {
+    let plain = |to: &Path| std::fs::OpenOptions::new().write(true).create_new(true).open(to);
+    write_whole(plain, data, path, true, None)
+}
+
+fn write_whole(create: impl Fn(&Path) -> std::io::Result<std::fs::File>, data: &[u8], path: &Path, replace: bool,
+    unchanged_from: Option<&[u8]>) -> std::io::Result<()> {
     let refused = |why: &str| std::io::Error::other(why.to_string());
     let name = path.file_name().ok_or_else(|| refused("no file name"))?.to_string_lossy();
     let mut id = String::new();
@@ -457,7 +469,7 @@ pub fn write_file(data: &[u8], path: &Path, replace: bool, unchanged_from: Optio
         id.push_str(&format!("{byte:02X}"));
     }
     let temporary = path.with_file_name(format!(".{name}{TEMPORARY}{id}"));
-    let mut file = os::create_file(&temporary)?;
+    let mut file = create(&temporary)?;
     let result = file.write_all(data).and_then(|()| file.sync_all()).and_then(|()| {
         drop(file);
         // Claude Code rewrites its account file as it runs
@@ -624,7 +636,6 @@ mod tests {
         for (name, path, text) in [
             ("apikey", ".claude.json", r#"{"primaryApiKey":"fake"}"#),
             ("older", ".claude/.config.json", "{}"),
-            ("broken", ".claude.json", "not json"),
         ] {
             let h = home(name);
             put(&h, path, text);
@@ -648,6 +659,18 @@ mod tests {
         put(&h, ".claude/.credentials.json", "mine");
         put(&h, ".claude/.config.json", r#"{"oauthAccount":{"accountUuid":"mine"}}"#);
         assert_eq!(store(&h).write(&claude("mine", "")), Err(Problem::AlreadyPresent));
+    }
+
+    #[test]
+    fn an_account_file_that_cannot_be_read_refuses_claude() {
+        let h = home("unread");
+        put(&h, ".claude.json", "{ half");
+        assert_eq!(store(&h).write(&claude("new", "")), Err(Problem::Unreadable));
+        assert_eq!(store(&h).preview(&[claude("new", ""), codex("two", "")]).iter().map(|i| i.problem).collect::<Vec<_>>(),
+            [Some(Problem::Unreadable), None]);
+        std::fs::File::create(h.0.join(".claude.json")).unwrap().set_len(READ_LIMIT + 1).unwrap();
+        assert_eq!(store(&h).write(&claude("new", "")), Err(Problem::Unreadable));
+        assert!(!h.0.join(".claude").exists());
     }
 
     #[test]

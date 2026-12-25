@@ -117,7 +117,7 @@ struct ExportAccountsSheet: View {
         }
 
         TransferNote(L10n.t("The file contains these sign-ins. Anyone who has both the file and its code can use the accounts."))
-        TransferNote(L10n.t("Using one sign-in on two computers can sign one of them out. Once the accounts are moved, sign out here."))
+        TransferNote(L10n.t("Do not sign out here: that can end the moved sign-in too. Once it works on the other computer, stop using the account here and turn it off in Ringside."))
         if let failure {
             Text(failure).font(.caption).foregroundStyle(.red)
         }

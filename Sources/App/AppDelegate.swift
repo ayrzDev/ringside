@@ -1214,9 +1214,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // with two of them, and an unverified guess is worse here than a ring
         // that ages the way it already does.
         if let defaultProvider = claudeProviders.first(where: { $0.profile.slug == nil }) {
+            let id = defaultProvider.id
             let refresher = ClaudeTokenRefresher(
                 expiry: { await defaultProvider.tokenExpiry },
-                reload: { await defaultProvider.reloadTokenExpiry() }
+                reload: { await defaultProvider.reloadTokenExpiry() },
+                isEnabled: { [weak preferences] in preferences?.isConnected(id) ?? true }
             )
             // The one place the failure becomes visible. The store carries the
             // fact; nothing here retries, and the warning clears itself the

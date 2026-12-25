@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Do not sign out here: that can end the moved sign-in too. Once it works on the other computer, stop using the account here and turn it off in Ringside.": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Burada çıkış yapmayın: taşınan oturum da kapanabilir. Hesap diğer bilgisayarda çalışınca burada kullanmayı bırakın ve Ringside'da kapatın."
+          }
+        }
+      }
+    },
     "Qoder reported no credit allowance": {
       "extractionState": "manual",
       "localizations": {
@@ -87753,17 +87764,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dosya bu oturumları içerir. Dosyayı ve kodunu birlikte ele geçiren herkes hesapları kullanabilir."
-          }
-        }
-      }
-    },
-    "Using one sign-in on two computers can sign one of them out. Once the accounts are moved, sign out here.": {
-      "extractionState": "manual",
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aynı oturumu iki bilgisayarda kullanmak birindeki oturumu kapatabilir. Hesapları taşıdıktan sonra burada çıkış yapın."
           }
         }
       }

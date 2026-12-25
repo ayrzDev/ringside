@@ -268,6 +268,25 @@ final class AccountTransferTests: XCTestCase {
 
     // MARK: - The Mac side
 
+    /// A switched-off account may be in use on another computer by now, and
+    /// renewing it here would end the sign-in there.
+    @MainActor
+    func testAnAccountThatIsOffIsNotRenewed() async {
+        var on = false
+        var launches = 0
+        let refresher = ClaudeTokenRefresher(
+            expiry: { Date().addingTimeInterval(60) },
+            reload: { nil },
+            isEnabled: { on },
+            cli: URL(fileURLWithPath: "/usr/bin/false"),
+            launcher: { _, _ in launches += 1; return (1, { 0 }) })
+        await refresher.considerRenewing()
+        XCTAssertEqual(launches, 0)
+        on = true
+        await refresher.considerRenewing()
+        XCTAssertEqual(launches, 1)
+    }
+
     private final class FakeKeychain: TransferKeychain {
         var items: [String: (account: String, secret: Data)] = [:]
         var failsToAdd = false
