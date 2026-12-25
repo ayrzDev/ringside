@@ -9,10 +9,14 @@ on:
     paths:
       - 'windows/**'
       - '.github/workflows/windows.yml'
+      # The transfer format's vectors, which the tests include
+      - 'account-transfer-v1-vectors.json'
   pull_request:
     paths:
       - 'windows/**'
       - '.github/workflows/windows.yml'
+      # The transfer format's vectors, which the tests include
+      - 'account-transfer-v1-vectors.json'
 
 jobs:
   build:
@@ -59,6 +63,9 @@ jobs:
 
       - name: Test several accounts behind one ring
         run: node --test scripts/test-account-groups.cjs
+
+      - name: Test the account transfer dialogs
+        run: node --test scripts/test-account-transfer.cjs
 
       - name: Test a missing card string falls back to English
         run: node --test scripts/test-ui-fallback.cjs

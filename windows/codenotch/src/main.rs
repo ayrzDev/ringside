@@ -49,6 +49,11 @@ mod fullscreen;
 mod watcher;
 mod settings_window;
 mod topmost;
+mod transfer;
+mod transfer_store;
+mod transfer_ui;
+#[cfg(windows)]
+mod transfer_win;
 mod updater;
 #[cfg(target_os = "linux")]
 mod linux_pointer;
@@ -2552,6 +2557,14 @@ fn main() {
             get_lang,
             get_lang_resolved,
             get_autostart,
+            transfer_ui::transfer_available,
+            transfer_ui::transfer_candidates,
+            transfer_ui::transfer_export,
+            transfer_ui::transfer_copy_code,
+            transfer_ui::transfer_open,
+            transfer_ui::transfer_preview,
+            transfer_ui::transfer_import,
+            transfer_ui::transfer_close,
             set_autostart,
             get_hooks_installed,
             set_hooks_installed,

@@ -25,6 +25,7 @@ test('Settings keeps translated controls reachable at Windows display scales and
               { id: 'work', name: 'Work', path: 'C:\\Users\\Example\\.claude-work-with-a-long-profile-folder', enabled: true, connected: false },
             ],
             get_claude_auth: { message: 'Sign-in complete' },
+            transfer_available: true,
             get_tray_options: [], get_notch_slots: [], get_glyphs: {},
             get_taskbar_options: { mode: 'off', width: 280 },
             get_update_state: { current_version: '1.24.0', checking: false },

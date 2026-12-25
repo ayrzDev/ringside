@@ -1,6 +1,6 @@
 [package]
 name = "codenotch"
-version = "1.31.0"
+version = "1.32.0"
 edition = "2021"
 description = "Ringside for Windows — usage notch for Claude, Codex, Cursor and Antigravity"
 license = "MIT"
@@ -18,7 +18,7 @@ tauri-plugin-single-instance = "2"
 # both are in the binary either way.) zip: the NSIS updater artifact is zipped.
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls", "zip"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["raw_value"] }
 semver = "1"
 tiny_http = "0.12"
 dirs = "5"
@@ -30,6 +30,7 @@ ruzstd = "0.7" # pure-Rust zstd: reads the Harness transcripts (.jsonl.zstd)
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 # Cursor's credential lives in state.vscdb (SQLite); bundled = compile the SQLite C sources with the crate, which adds 1–2 minutes to the first build
 rusqlite = { version = "0.32", features = ["bundled"] }
+# The account transfer file, too (transfer.rs).
 # ZCode seals its credentials with AES-256-GCM keyed by SHA-256 (see glm.rs); ring does both,
 # and base64 the base64url parts. (ring was already in the transitive closure via rustls.)
 ring = "0.17"
@@ -73,4 +74,11 @@ windows = { version = "0.58", features = [
   "Win32_System_LibraryLoader",
   "Win32_System_Registry",
   "Win32_System_Diagnostics_Debug",
+  # Account transfer: private files, file dialogs, a clipboard copy that is not kept
+  "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_Storage_FileSystem",
+  "Win32_System_DataExchange",
+  "Win32_System_Memory",
+  "Win32_UI_Shell_Common",
 ] }

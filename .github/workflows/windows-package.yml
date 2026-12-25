@@ -10,10 +10,14 @@ on:
     paths:
       - 'windows/**'
       - '.github/workflows/windows-package.yml'
+      # The transfer format's vectors, which the tests include
+      - 'account-transfer-v1-vectors.json'
   pull_request:
     paths:
       - 'windows/**'
       - '.github/workflows/windows-package.yml'
+      # The transfer format's vectors, which the tests include
+      - 'account-transfer-v1-vectors.json'
   # A v* release is cut from a Mac by `make publish`. This is what puts the
   # Windows installer beside its dmg.
   release:

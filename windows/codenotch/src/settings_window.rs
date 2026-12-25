@@ -61,6 +61,12 @@ fn open_now(app: &AppHandle) {
     match builder.build() {
         // A page that never reports ready must not leave the window open but invisible
         Ok(w) => {
+            // Closed with a transfer dialog open: nothing of the file is kept
+            w.on_window_event(|event| {
+                if matches!(event, tauri::WindowEvent::Destroyed) {
+                    crate::transfer_ui::transfer_close();
+                }
+            });
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_secs(3));
                 if !w.is_visible().unwrap_or(true) {
@@ -183,7 +189,7 @@ fn reg_string(key: &str, value: &str) -> Option<String> {
 }
 
 #[cfg(windows)]
-fn reg_get(
+pub(crate) fn reg_get(
     root: windows::Win32::System::Registry::HKEY,
     key: &str,
     value: &str,

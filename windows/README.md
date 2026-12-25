@@ -39,6 +39,24 @@ folder in to another account drops the old account's, and older session logs wit
 rejected sign-in reads as signed out. A folder's name may be anything Windows allows
 (`~/.codex-my_work`).
 
+## Moving accounts to another computer
+
+Settings > Accounts > **Move accounts to another computer…** saves the signed-in Claude and Codex
+accounts you tick into one `.ringside` file and shows a code once. **Import accounts…** on the
+other computer (Windows or Mac) opens the file with that code. The format is in
+[`docs/account-transfer.md`](../docs/account-transfer.md). Anyone with both the file and the code
+can use the accounts, so do not send them together.
+
+- Nothing already signed in is replaced. An account goes to the default folder if that is free,
+  else to a new `.claude-<name>` or `.codex-<name>` folder. New folders and files can be opened
+  by your Windows user only.
+- Claude Code must keep its sign-in in `.credentials.json`. Where it uses Windows Credential
+  Manager, Claude accounts are not moved.
+- Close Claude Code before importing. Using one sign-in on two computers can sign one out, so
+  sign out on the old one afterwards.
+- To open a named account, in PowerShell: `$env:CLAUDE_CONFIG_DIR='<folder>'; claude`, or
+  `$env:CODEX_HOME='<folder>'; codex -c 'cli_auth_credentials_store="file"'`.
+
 ## One ring per provider
 
 With two or more Claude or ChatGPT accounts switched on, the provider has one ring, with a
